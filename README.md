@@ -3,11 +3,12 @@
 **绿色免安装、离线只读、最小权限** 的跨平台主机基础信息核查与本地文件检索工具。  
 支持 Windows 桌面版（x64 / x86）、Windows Server Core 命令行版（x64）、Linux（含国产 Linux / x86_64 原生加速）以及纯离线 HTML 历史报告字段级对比。
 
-- **当前版本**：`v2.5.2`
+- **当前版本**：`v2.5.2`（完整更新记录见 [CHANGELOG.md](CHANGELOG.md)）
 - **开源协议**：[GNU General Public License v3.0 (GPL-3.0)](LICENSE)
 - **著作权声明**：Copyright © 2026 胡明尧
-- **代码签名政策**：详见 [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)
+- **代码签名政策与实施指导**：[CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) · [签名方案与实施指导文档](docs/签名方案与实施指导文档.md)
 - **安全边界与漏洞报告**：详见 [SECURITY.md](SECURITY.md)
+- **Windows 本地目录一键同步**：支持运行 [scripts/sync-local.cmd](scripts/sync-local.cmd) 将本仓库与最新 Release 产物同步至本地（默认 `F:\Project\pccheck`）
 
 ---
 

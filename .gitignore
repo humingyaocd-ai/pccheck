@@ -19,7 +19,8 @@ USB/Linux/bin/pc-native-x64
 USB/SHA256SUMS.txt
 SHA256SUMS.txt
 
-# Local reports / scratch outputs
+# Local reports / scratch / downloaded release outputs
+releases/
 USB/Reports/*.xlsx
 USB/Reports/*.csv
 USB/Reports/*.log

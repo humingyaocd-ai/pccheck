@@ -211,6 +211,8 @@ jobs:
           (cd release-work/stage/USB && find . -type f ! -name 'SHA256SUMS.txt' ! -path './Reports/*' | LC_ALL=C sort | sed 's|^\./||' | xargs sha256sum > SHA256SUMS.txt)
           (cd release-work/stage/USB && sha256sum -c SHA256SUMS.txt)
           (cd release-work/stage && zip -r "../../release-assets/PCCheck-v${VER}-USB-${SUFFIX}.zip" USB/)
+          cp release-work/stage/USB/Windows/电脑基础信息核查软件-v*.exe release-assets/
+          cp release-work/stage/USB/ServerCore/PCCheck-Core.exe release-assets/
           cp release-work/stage/USB/SHA256SUMS.txt "release-assets/SHA256SUMS.txt"
           (cd release-assets && sha256sum "PCCheck-v${VER}-USB-${SUFFIX}.zip" > "PCCheck-v${VER}-USB-${SUFFIX}.zip.sha256")
 
