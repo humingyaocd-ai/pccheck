@@ -7,7 +7,7 @@
 - **开源协议**：[GNU General Public License v3.0 (GPL-3.0)](LICENSE)
 - **著作权声明**：Copyright © 2026 胡明尧
 - **代码签名政策与实施指导**：[CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) · [签名方案与实施指导文档](docs/签名方案与实施指导文档.md)
-- **安全边界与漏洞报告**：详见 [SECURITY.md](SECURITY.md)
+- **安全边界与沙箱复测**：[SECURITY.md](SECURITY.md) · [微步云沙箱复测报告 (0/28 检出)](docs/微步沙箱复测报告-v2.5.2.md)
 - **Windows 本地目录一键同步**：支持运行 [scripts/sync-local.cmd](scripts/sync-local.cmd) 将本仓库与最新 Release 产物同步至本地（默认 `F:\Project\pccheck`）
 
 ---
