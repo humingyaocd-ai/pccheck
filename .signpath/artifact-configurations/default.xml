@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <!--
+    SignPath Foundation Artifact Configuration for PCCheck Windows Releases.
+    Paste this XML into your SignPath project's Artifact Configuration (slug: default).
+    Matches the ZIP archive produced by actions/upload-artifact@v4 containing the 3 Windows PE binaries.
+  -->
+  <zip-file>
+    <pe-file-set>
+      <include path="Windows/电脑基础信息核查软件-v*-x64.exe" />
+      <include path="Windows/电脑基础信息核查软件-v*-x86.exe" />
+      <include path="ServerCore/PCCheck-Core.exe" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

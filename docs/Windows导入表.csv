@@ -1,0 +1,357 @@
+﻿未签名构建,动态库,导入函数,源码引用（不含模拟层）
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,CloseServiceHandle,collect.c#798 collect.c#822
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,CryptAcquireContextW,lists.c#54
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,CryptCreateHash,lists.c#55
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,CryptDestroyHash,lists.c#67
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,CryptGetHashParam,lists.c#61
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,CryptHashData,lists.c#59
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,CryptReleaseContext,lists.c#68
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,EnumServicesStatusExW,collect.c#802
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,OpenSCManagerW,collect.c#794
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,RegCloseKey,collect.c#448 collect.c#477 collect.c#481 extras.inc#52
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,RegEnumKeyExW,collect.c#455 extras.inc#44
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,RegGetValueW,collect.c#103 collect.c#110 collect.c#360 collect.c#830 collect.c#836 extras.inc#30 extras.inc#48
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,RegOpenKeyExW,collect.c#442 collect.c#459 extras.inc#38
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,ADVAPI32.dll,SystemFunction036,security.c#13 store.c#162
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,IPHLPAPI.dll,GetAdaptersAddresses,collect.c#721
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,IPHLPAPI.dll,GetExtendedTcpTable,ports.c#37
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,IPHLPAPI.dll,GetExtendedUdpTable,ports.c#38
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,CloseHandle,app.c#510 app.c#552 app.c#564 app.c#707 audit.c#69 audit.c#80 collect.c#1002 filefind.c#300 lists.c#26 lists.c#69 server.c#118 server.c#119 server.c#132 server.c#135 server.c#136 server.c#137 store.c#126 store.c#205 store.c#217
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,CompareStringOrdinal,audit.c#44 extras.inc#60 filefind.c#31 lists.c#2 server.c#18 server.c#19 server.c#20 store.c#24 store.c#157
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,CreateFileW,lists.c#22 lists.c#51 server.c#108 store.c#135 store.c#170
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,CreatePipe,server.c#107
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,CreateProcessW,server.c#117
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,CreateThread,app.c#509 app.c#551 app.c#563 app.c#706 collect.c#983 filefind.c#296
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,CreateToolhelp32Snapshot,audit.c#73
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,ExitProcess,app.c#1063 app.c#1074 app.c#1079 app.c#1091 cli.c#127 cli.c#128 cli.c#130 cli.c#134 cli.c#145 cli.c#151 cli.c#167 cli.c#181 menu.inc#10 menu.inc#11 menu.inc#13 security.c#7 security.c#14 security.c#19
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,FileTimeToSystemTime,time.c#31
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,FindClose,filefind.c#182 filefind.c#207
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,FindFirstFileW,filefind.c#138
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,FindNextFileW,filefind.c#179
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,FlushFileBuffers,xlsx.c#116
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetCommandLineW,cli.c#128
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetComputerNameW,app.c#785 audit.c#322 collect.c#950 filefind.c#264
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetCurrentThread,filefind.c#286
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetDiskFreeSpaceExW,collect.c#163 lists.c#78
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetDriveTypeW,collect.c#161 filefind.c#295 store.c#11
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetEnvironmentVariableW,collect.c#843 collect.c#855 store.c#19
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetExitCodeProcess,server.c#125
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetFileAttributesW,collect.c#279 filefind.c#129 store.c#48 store.c#139
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetFileType,lists.c#54
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetFinalPathNameByHandleW,store.c#152
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetLastError,audit.c#61 audit.c#79 collect.c#281 collect.c#803 collect.c#845 collect.c#856 filefind.c#140 filefind.c#181 server.c#57 store.c#209
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetLogicalDrives,app.c#447 collect.c#154 folder.c#162
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetModuleFileNameW,store.c#62
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetModuleHandleW,app.c#35 app.c#49 app.c#639 app.c#718 app.c#1064 collect.c#218 security.c#15 time.c#10
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetNativeSystemInfo,collect.c#144 collect.c#228 filefind.c#290
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetProcAddress,app.c#37 app.c#640 app.c#720 collect.c#220 security.c#16 security.c#18 time.c#11
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetProcessHeap,app.c#1061 cli.c#125
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetProcessTimes,audit.c#65
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetStdHandle,cli.c#16 menu.inc#4
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetSystemTime,time.c#25
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetTickCount64,server.c#51 server.c#53 time.c#38 time.c#44
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GetWindowsDirectoryW,collect.c#450 server.c#6 server.c#115
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,GlobalMemoryStatusEx,collect.c#151 filefind.c#291
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,HeapAlloc,collect.c#14
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,HeapFree,collect.c#15
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,HeapReAlloc,collect.c#72 collect.c#811
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,MultiByteToWideChar,lists.c#27
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,OpenProcess,audit.c#60
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,PeekNamedPipe,server.c#56
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,Process32FirstW,audit.c#77
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,Process32NextW,audit.c#78
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,QueryDosDeviceW,collect.c#160 collect.c#262 store.c#10
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,ReadConsoleW,menu.inc#4
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,ReadFile,lists.c#25 lists.c#57 server.c#64
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,SetFileInformationByHandle,store.c#122 store.c#216
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,SetFilePointerEx,xlsx.c#96 xlsx.c#97
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,SetHandleInformation,server.c#107
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,SetLastError,collect.c#842 collect.c#854
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,SetThreadPriority,filefind.c#286
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,Sleep,collect.c#1001 filefind.c#176
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,SystemTimeToFileTime,ports.c#63 time.c#14
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,SystemTimeToTzSpecificLocalTime,time.c#12
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,TerminateProcess,server.c#122
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,WaitForSingleObject,audit.c#62 collect.c#1000 filefind.c#299 server.c#58 server.c#69 server.c#121 server.c#123
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,WideCharToMultiByte,cli.c#20 cli.c#24
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,WriteConsoleW,cli.c#19
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,KERNEL32.dll,WriteFile,cli.c#25 xlsx.c#28
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,NTDLL.dll,RtlGetVersion,collect.c#181 collect.c#215
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,OLE32.dll,CoCreateInstance,collect.c#608 folder.c#148
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,OLE32.dll,CoInitializeEx,collect.c#605 evidence.c#6 evidence.c#28 folder.c#135
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,OLE32.dll,CoInitializeSecurity,collect.c#607
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,OLE32.dll,CoSetProxyBlanket,collect.c#615
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,OLE32.dll,CoUninitialize,collect.c#641 evidence.c#8 evidence.c#33 folder.c#185
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,OLEAUT32.dll,SysAllocString,collect.c#537 collect.c#610
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,OLEAUT32.dll,SysFreeString,collect.c#542 collect.c#543 collect.c#613
+电脑基础信息核查软件-Core-v2.5.2-x64.exe,OLEAUT32.dll,VariantClear,collect.c#499 collect.c#587 extras.inc#17
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,CloseServiceHandle,collect.c#798 collect.c#822
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,CryptAcquireContextW,lists.c#54
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,CryptCreateHash,lists.c#55
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,CryptDestroyHash,lists.c#67
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,CryptGetHashParam,lists.c#61
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,CryptHashData,lists.c#59
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,CryptReleaseContext,lists.c#68
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,EnumServicesStatusExW,collect.c#802
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,OpenSCManagerW,collect.c#794
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,RegCloseKey,collect.c#448 collect.c#477 collect.c#481 extras.inc#52
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,RegEnumKeyExW,collect.c#455 extras.inc#44
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,RegGetValueW,collect.c#103 collect.c#110 collect.c#360 collect.c#830 collect.c#836 extras.inc#30 extras.inc#48
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,RegOpenKeyExW,collect.c#442 collect.c#459 extras.inc#38
+电脑基础信息核查软件-v2.5.2-x64.exe,ADVAPI32.dll,SystemFunction036,security.c#13 store.c#162
+电脑基础信息核查软件-v2.5.2-x64.exe,COMCTL32.dll,DefSubclassProc,app.c#427
+电脑基础信息核查软件-v2.5.2-x64.exe,COMCTL32.dll,InitCommonControlsEx,app.c#1063
+电脑基础信息核查软件-v2.5.2-x64.exe,COMCTL32.dll,SetWindowSubclass,app.c#771
+电脑基础信息核查软件-v2.5.2-x64.exe,GDI32.dll,CreateFontIndirectW,app.c#43
+电脑基础信息核查软件-v2.5.2-x64.exe,GDI32.dll,DeleteObject,app.c#46 app.c#1049
+电脑基础信息核查软件-v2.5.2-x64.exe,GDI32.dll,GetStockObject,app.c#44
+电脑基础信息核查软件-v2.5.2-x64.exe,IPHLPAPI.dll,GetAdaptersAddresses,collect.c#721
+电脑基础信息核查软件-v2.5.2-x64.exe,IPHLPAPI.dll,GetExtendedTcpTable,ports.c#37
+电脑基础信息核查软件-v2.5.2-x64.exe,IPHLPAPI.dll,GetExtendedUdpTable,ports.c#38
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,CloseHandle,app.c#510 app.c#552 app.c#564 app.c#707 audit.c#69 audit.c#80 collect.c#1002 filefind.c#300 lists.c#26 lists.c#69 server.c#118 server.c#119 server.c#132 server.c#135 server.c#136 server.c#137 store.c#126 store.c#205 store.c#217
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,CompareStringOrdinal,audit.c#44 extras.inc#60 filefind.c#31 lists.c#2 server.c#18 server.c#19 server.c#20 store.c#24 store.c#157
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,CreateFileW,lists.c#22 lists.c#51 server.c#108 store.c#135 store.c#170
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,CreatePipe,server.c#107
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,CreateProcessW,server.c#117
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,CreateThread,app.c#509 app.c#551 app.c#563 app.c#706 collect.c#983 filefind.c#296
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,CreateToolhelp32Snapshot,audit.c#73
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,ExitProcess,app.c#1063 app.c#1074 app.c#1079 app.c#1091 cli.c#127 cli.c#128 cli.c#130 cli.c#134 cli.c#145 cli.c#151 cli.c#167 cli.c#181 menu.inc#10 menu.inc#11 menu.inc#13 security.c#7 security.c#14 security.c#19
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,ExpandEnvironmentStringsW,evidence.c#50
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,FileTimeToSystemTime,time.c#31
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,FindClose,filefind.c#182 filefind.c#207
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,FindFirstFileW,filefind.c#138
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,FindNextFileW,filefind.c#179
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,FlushFileBuffers,xlsx.c#116
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetComputerNameW,app.c#785 audit.c#322 collect.c#950 filefind.c#264
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetCurrentThread,filefind.c#286
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetDiskFreeSpaceExW,collect.c#163 lists.c#78
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetDriveTypeW,collect.c#161 filefind.c#295 store.c#11
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetEnvironmentVariableW,collect.c#843 collect.c#855 store.c#19
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetExitCodeProcess,server.c#125
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetFileAttributesW,collect.c#279 filefind.c#129 store.c#48 store.c#139
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetFileType,lists.c#54
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetFinalPathNameByHandleW,store.c#152
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetLastError,audit.c#61 audit.c#79 collect.c#281 collect.c#803 collect.c#845 collect.c#856 filefind.c#140 filefind.c#181 server.c#57 store.c#209
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetLogicalDrives,app.c#447 collect.c#154 folder.c#162
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetModuleFileNameW,store.c#62
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetModuleHandleW,app.c#35 app.c#49 app.c#639 app.c#718 app.c#1064 collect.c#218 security.c#15 time.c#10
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetNativeSystemInfo,collect.c#144 collect.c#228 filefind.c#290
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetProcAddress,app.c#37 app.c#640 app.c#720 collect.c#220 security.c#16 security.c#18 time.c#11
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetProcessHeap,app.c#1061 cli.c#125
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetProcessTimes,audit.c#65
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetSystemDirectoryW,evidence.c#13
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetSystemTime,time.c#25
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetTickCount64,server.c#51 server.c#53 time.c#38 time.c#44
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GetWindowsDirectoryW,collect.c#450 server.c#6 server.c#115
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GlobalAlloc,evidence.c#133
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GlobalFree,evidence.c#136 evidence.c#179 evidence.c#180
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GlobalLock,evidence.c#135
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GlobalMemoryStatusEx,collect.c#151 filefind.c#291
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,GlobalUnlock,evidence.c#138
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,HeapAlloc,collect.c#14
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,HeapFree,collect.c#15
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,HeapReAlloc,collect.c#72 collect.c#811
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,MultiByteToWideChar,lists.c#27
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,OpenProcess,audit.c#60
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,PeekNamedPipe,server.c#56
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,Process32FirstW,audit.c#77
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,Process32NextW,audit.c#78
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,QueryDosDeviceW,collect.c#160 collect.c#262 store.c#10
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,ReadFile,lists.c#25 lists.c#57 server.c#64
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,SetFileInformationByHandle,store.c#122 store.c#216
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,SetFilePointerEx,xlsx.c#96 xlsx.c#97
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,SetHandleInformation,server.c#107
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,SetLastError,collect.c#842 collect.c#854
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,SetThreadPriority,filefind.c#286
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,Sleep,collect.c#1001 filefind.c#176
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,SystemTimeToFileTime,ports.c#63 time.c#14
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,SystemTimeToTzSpecificLocalTime,time.c#12
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,TerminateProcess,server.c#122
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,WaitForSingleObject,audit.c#62 collect.c#1000 filefind.c#299 server.c#58 server.c#69 server.c#121 server.c#123
+电脑基础信息核查软件-v2.5.2-x64.exe,KERNEL32.dll,WriteFile,cli.c#25 xlsx.c#28
+电脑基础信息核查软件-v2.5.2-x64.exe,NTDLL.dll,RtlGetVersion,collect.c#181 collect.c#215
+电脑基础信息核查软件-v2.5.2-x64.exe,OLE32.dll,CoCreateInstance,collect.c#608 folder.c#148
+电脑基础信息核查软件-v2.5.2-x64.exe,OLE32.dll,CoInitializeEx,collect.c#605 evidence.c#6 evidence.c#28 folder.c#135
+电脑基础信息核查软件-v2.5.2-x64.exe,OLE32.dll,CoInitializeSecurity,collect.c#607
+电脑基础信息核查软件-v2.5.2-x64.exe,OLE32.dll,CoSetProxyBlanket,collect.c#615
+电脑基础信息核查软件-v2.5.2-x64.exe,OLE32.dll,CoTaskMemFree,evidence.c#32 folder.c#96
+电脑基础信息核查软件-v2.5.2-x64.exe,OLE32.dll,CoUninitialize,collect.c#641 evidence.c#8 evidence.c#33 folder.c#185
+电脑基础信息核查软件-v2.5.2-x64.exe,OLEAUT32.dll,SysAllocString,collect.c#537 collect.c#610
+电脑基础信息核查软件-v2.5.2-x64.exe,OLEAUT32.dll,SysFreeString,collect.c#542 collect.c#543 collect.c#613
+电脑基础信息核查软件-v2.5.2-x64.exe,OLEAUT32.dll,VariantClear,collect.c#499 collect.c#587 extras.inc#17
+电脑基础信息核查软件-v2.5.2-x64.exe,SHELL32.dll,SHCreateItemFromParsingName,folder.c#161 folder.c#167
+电脑基础信息核查软件-v2.5.2-x64.exe,SHELL32.dll,SHOpenFolderAndSelectItems,evidence.c#31
+电脑基础信息核查软件-v2.5.2-x64.exe,SHELL32.dll,SHParseDisplayName,evidence.c#30
+电脑基础信息核查软件-v2.5.2-x64.exe,SHELL32.dll,ShellExecuteW,evidence.c#7
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,AppendMenuW,app.c#605 app.c#606 app.c#607 app.c#608 app.c#609 app.c#610 app.c#611 app.c#612 app.c#613 app.c#614 app.c#615 app.c#616
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,CloseClipboard,evidence.c#177
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,CreatePopupMenu,app.c#602
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,CreateWindowExW,app.c#49 app.c#1075
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,DefWindowProcW,app.c#1056
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,DestroyMenu,app.c#678
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,DestroyWindow,app.c#977 app.c#993 app.c#1007 app.c#1042
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,DispatchMessageW,app.c#1088
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,EmptyClipboard,evidence.c#170
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,EnableWindow,app.c#82 app.c#83 app.c#84 app.c#85 app.c#86 app.c#87 app.c#89 app.c#90 app.c#91 app.c#145 app.c#146 app.c#158 app.c#159 app.c#164 app.c#165 app.c#293 app.c#294 app.c#702 app.c#703 app.c#704 app.c#711 app.c#712 app.c#713 app.c#792
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,GetClientRect,app.c#296 app.c#870
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,GetMessageW,app.c#1085
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,GetMonitorInfoW,app.c#879
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,GetSystemMetrics,app.c#1069 app.c#1070
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,GetWindowRect,app.c#604
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,GetWindowTextLengthW,app.c#490 app.c#691 app.c#815
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,GetWindowTextW,app.c#462 app.c#479 app.c#489 app.c#541 app.c#584 app.c#648 app.c#699 app.c#700 app.c#804 app.c#812
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,InvalidateRect,app.c#307 app.c#356
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,IsDialogMessageW,app.c#1086
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,LoadCursorW,app.c#1071
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,LoadImageW,app.c#1069 app.c#1070
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,MessageBoxW,app.c#619 app.c#649 app.c#656 app.c#1035 app.c#1078 folder.c#114
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,MonitorFromWindow,app.c#877
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,MoveWindow,app.c#33 app.c#868
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,OpenClipboard,evidence.c#169
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,PostMessageW,app.c#469 app.c#524 app.c#531 app.c#574 filefind.c#222 filefind.c#227
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,PostQuitMessage,app.c#1053
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,RegisterClassExW,app.c#1074
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,RegisterClipboardFormatW,evidence.c#165
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,SendMessageW,app.c#45 app.c#51 app.c#57 app.c#69 app.c#94 app.c#104 app.c#287 app.c#300 app.c#301 app.c#302 app.c#303 app.c#304 app.c#306 app.c#320 app.c#337 app.c#352 app.c#355 app.c#399 app.c#403 app.c#415 app.c#416 app.c#443 app.c#448 app.c#453 app.c#457 app.c#500 app.c#542 app.c#588 app.c#772 app.c#773 app.c#774 app.c#777 app.c#778 app.c#780 app.c#781 app.c#782 app.c#793 app.c#798
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,SetClipboardData,evidence.c#170 evidence.c#172
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,SetWindowTextW,app.c#30
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,ShowWindow,app.c#88 app.c#232 app.c#240 app.c#241 app.c#242 app.c#243 app.c#246 app.c#247 app.c#251 app.c#252 app.c#253 app.c#267 app.c#274 app.c#275 app.c#673 app.c#770 app.c#1081
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,SystemParametersInfoW,app.c#41
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,TrackPopupMenu,app.c#617
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,TranslateMessage,app.c#1087
+电脑基础信息核查软件-v2.5.2-x64.exe,USER32.dll,UpdateWindow,app.c#1082
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,CloseServiceHandle,collect.c#798 collect.c#822
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,CryptAcquireContextW,lists.c#54
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,CryptCreateHash,lists.c#55
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,CryptDestroyHash,lists.c#67
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,CryptGetHashParam,lists.c#61
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,CryptHashData,lists.c#59
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,CryptReleaseContext,lists.c#68
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,EnumServicesStatusExW,collect.c#802
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,OpenSCManagerW,collect.c#794
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,RegCloseKey,collect.c#448 collect.c#477 collect.c#481 extras.inc#52
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,RegEnumKeyExW,collect.c#455 extras.inc#44
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,RegGetValueW,collect.c#103 collect.c#110 collect.c#360 collect.c#830 collect.c#836 extras.inc#30 extras.inc#48
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,RegOpenKeyExW,collect.c#442 collect.c#459 extras.inc#38
+电脑基础信息核查软件-v2.5.2-x86.exe,ADVAPI32.dll,SystemFunction036,security.c#13 store.c#162
+电脑基础信息核查软件-v2.5.2-x86.exe,COMCTL32.dll,DefSubclassProc,app.c#427
+电脑基础信息核查软件-v2.5.2-x86.exe,COMCTL32.dll,InitCommonControlsEx,app.c#1063
+电脑基础信息核查软件-v2.5.2-x86.exe,COMCTL32.dll,SetWindowSubclass,app.c#771
+电脑基础信息核查软件-v2.5.2-x86.exe,GDI32.dll,CreateFontIndirectW,app.c#43
+电脑基础信息核查软件-v2.5.2-x86.exe,GDI32.dll,DeleteObject,app.c#46 app.c#1049
+电脑基础信息核查软件-v2.5.2-x86.exe,GDI32.dll,GetStockObject,app.c#44
+电脑基础信息核查软件-v2.5.2-x86.exe,IPHLPAPI.dll,GetAdaptersAddresses,collect.c#721
+电脑基础信息核查软件-v2.5.2-x86.exe,IPHLPAPI.dll,GetExtendedTcpTable,ports.c#37
+电脑基础信息核查软件-v2.5.2-x86.exe,IPHLPAPI.dll,GetExtendedUdpTable,ports.c#38
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,CloseHandle,app.c#510 app.c#552 app.c#564 app.c#707 audit.c#69 audit.c#80 collect.c#1002 filefind.c#300 lists.c#26 lists.c#69 server.c#118 server.c#119 server.c#132 server.c#135 server.c#136 server.c#137 store.c#126 store.c#205 store.c#217
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,CompareStringOrdinal,audit.c#44 extras.inc#60 filefind.c#31 lists.c#2 server.c#18 server.c#19 server.c#20 store.c#24 store.c#157
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,CreateFileW,lists.c#22 lists.c#51 server.c#108 store.c#135 store.c#170
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,CreatePipe,server.c#107
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,CreateProcessW,server.c#117
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,CreateThread,app.c#509 app.c#551 app.c#563 app.c#706 collect.c#983 filefind.c#296
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,CreateToolhelp32Snapshot,audit.c#73
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,ExitProcess,app.c#1063 app.c#1074 app.c#1079 app.c#1091 cli.c#127 cli.c#128 cli.c#130 cli.c#134 cli.c#145 cli.c#151 cli.c#167 cli.c#181 menu.inc#10 menu.inc#11 menu.inc#13 security.c#7 security.c#14 security.c#19
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,ExpandEnvironmentStringsW,evidence.c#50
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,FileTimeToSystemTime,time.c#31
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,FindClose,filefind.c#182 filefind.c#207
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,FindFirstFileW,filefind.c#138
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,FindNextFileW,filefind.c#179
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,FlushFileBuffers,xlsx.c#116
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetComputerNameW,app.c#785 audit.c#322 collect.c#950 filefind.c#264
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetCurrentThread,filefind.c#286
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetDiskFreeSpaceExW,collect.c#163 lists.c#78
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetDriveTypeW,collect.c#161 filefind.c#295 store.c#11
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetEnvironmentVariableW,collect.c#843 collect.c#855 store.c#19
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetExitCodeProcess,server.c#125
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetFileAttributesW,collect.c#279 filefind.c#129 store.c#48 store.c#139
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetFileType,lists.c#54
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetFinalPathNameByHandleW,store.c#152
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetLastError,audit.c#61 audit.c#79 collect.c#281 collect.c#803 collect.c#845 collect.c#856 filefind.c#140 filefind.c#181 server.c#57 store.c#209
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetLogicalDrives,app.c#447 collect.c#154 folder.c#162
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetModuleFileNameW,store.c#62
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetModuleHandleW,app.c#35 app.c#49 app.c#639 app.c#718 app.c#1064 collect.c#218 security.c#15 time.c#10
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetNativeSystemInfo,collect.c#144 collect.c#228 filefind.c#290
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetProcAddress,app.c#37 app.c#640 app.c#720 collect.c#220 security.c#16 security.c#18 time.c#11
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetProcessHeap,app.c#1061 cli.c#125
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetProcessTimes,audit.c#65
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetSystemDirectoryW,evidence.c#13
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetSystemTime,time.c#25
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetTickCount64,server.c#51 server.c#53 time.c#38 time.c#44
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GetWindowsDirectoryW,collect.c#450 server.c#6 server.c#115
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GlobalAlloc,evidence.c#133
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GlobalFree,evidence.c#136 evidence.c#179 evidence.c#180
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GlobalLock,evidence.c#135
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GlobalMemoryStatusEx,collect.c#151 filefind.c#291
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,GlobalUnlock,evidence.c#138
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,HeapAlloc,collect.c#14
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,HeapFree,collect.c#15
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,HeapReAlloc,collect.c#72 collect.c#811
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,MultiByteToWideChar,lists.c#27
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,OpenProcess,audit.c#60
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,PeekNamedPipe,server.c#56
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,Process32FirstW,audit.c#77
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,Process32NextW,audit.c#78
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,QueryDosDeviceW,collect.c#160 collect.c#262 store.c#10
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,ReadFile,lists.c#25 lists.c#57 server.c#64
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,SetFileInformationByHandle,store.c#122 store.c#216
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,SetFilePointerEx,xlsx.c#96 xlsx.c#97
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,SetHandleInformation,server.c#107
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,SetLastError,collect.c#842 collect.c#854
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,SetThreadPriority,filefind.c#286
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,Sleep,collect.c#1001 filefind.c#176
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,SystemTimeToFileTime,ports.c#63 time.c#14
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,SystemTimeToTzSpecificLocalTime,time.c#12
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,TerminateProcess,server.c#122
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,WaitForSingleObject,audit.c#62 collect.c#1000 filefind.c#299 server.c#58 server.c#69 server.c#121 server.c#123
+电脑基础信息核查软件-v2.5.2-x86.exe,KERNEL32.dll,WriteFile,cli.c#25 xlsx.c#28
+电脑基础信息核查软件-v2.5.2-x86.exe,NTDLL.dll,RtlGetVersion,collect.c#181 collect.c#215
+电脑基础信息核查软件-v2.5.2-x86.exe,OLE32.dll,CoCreateInstance,collect.c#608 folder.c#148
+电脑基础信息核查软件-v2.5.2-x86.exe,OLE32.dll,CoInitializeEx,collect.c#605 evidence.c#6 evidence.c#28 folder.c#135
+电脑基础信息核查软件-v2.5.2-x86.exe,OLE32.dll,CoInitializeSecurity,collect.c#607
+电脑基础信息核查软件-v2.5.2-x86.exe,OLE32.dll,CoSetProxyBlanket,collect.c#615
+电脑基础信息核查软件-v2.5.2-x86.exe,OLE32.dll,CoTaskMemFree,evidence.c#32 folder.c#96
+电脑基础信息核查软件-v2.5.2-x86.exe,OLE32.dll,CoUninitialize,collect.c#641 evidence.c#8 evidence.c#33 folder.c#185
+电脑基础信息核查软件-v2.5.2-x86.exe,OLEAUT32.dll,SysAllocString,collect.c#537 collect.c#610
+电脑基础信息核查软件-v2.5.2-x86.exe,OLEAUT32.dll,SysFreeString,collect.c#542 collect.c#543 collect.c#613
+电脑基础信息核查软件-v2.5.2-x86.exe,OLEAUT32.dll,VariantClear,collect.c#499 collect.c#587 extras.inc#17
+电脑基础信息核查软件-v2.5.2-x86.exe,SHELL32.dll,SHCreateItemFromParsingName,folder.c#161 folder.c#167
+电脑基础信息核查软件-v2.5.2-x86.exe,SHELL32.dll,SHOpenFolderAndSelectItems,evidence.c#31
+电脑基础信息核查软件-v2.5.2-x86.exe,SHELL32.dll,SHParseDisplayName,evidence.c#30
+电脑基础信息核查软件-v2.5.2-x86.exe,SHELL32.dll,ShellExecuteW,evidence.c#7
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,AppendMenuW,app.c#605 app.c#606 app.c#607 app.c#608 app.c#609 app.c#610 app.c#611 app.c#612 app.c#613 app.c#614 app.c#615 app.c#616
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,CloseClipboard,evidence.c#177
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,CreatePopupMenu,app.c#602
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,CreateWindowExW,app.c#49 app.c#1075
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,DefWindowProcW,app.c#1056
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,DestroyMenu,app.c#678
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,DestroyWindow,app.c#977 app.c#993 app.c#1007 app.c#1042
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,DispatchMessageW,app.c#1088
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,EmptyClipboard,evidence.c#170
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,EnableWindow,app.c#82 app.c#83 app.c#84 app.c#85 app.c#86 app.c#87 app.c#89 app.c#90 app.c#91 app.c#145 app.c#146 app.c#158 app.c#159 app.c#164 app.c#165 app.c#293 app.c#294 app.c#702 app.c#703 app.c#704 app.c#711 app.c#712 app.c#713 app.c#792
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,GetClientRect,app.c#296 app.c#870
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,GetMessageW,app.c#1085
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,GetMonitorInfoW,app.c#879
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,GetSystemMetrics,app.c#1069 app.c#1070
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,GetWindowRect,app.c#604
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,GetWindowTextLengthW,app.c#490 app.c#691 app.c#815
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,GetWindowTextW,app.c#462 app.c#479 app.c#489 app.c#541 app.c#584 app.c#648 app.c#699 app.c#700 app.c#804 app.c#812
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,InvalidateRect,app.c#307 app.c#356
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,IsDialogMessageW,app.c#1086
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,LoadCursorW,app.c#1071
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,LoadImageW,app.c#1069 app.c#1070
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,MessageBoxW,app.c#619 app.c#649 app.c#656 app.c#1035 app.c#1078 folder.c#114
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,MonitorFromWindow,app.c#877
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,MoveWindow,app.c#33 app.c#868
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,OpenClipboard,evidence.c#169
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,PostMessageW,app.c#469 app.c#524 app.c#531 app.c#574 filefind.c#222 filefind.c#227
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,PostQuitMessage,app.c#1053
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,RegisterClassExW,app.c#1074
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,RegisterClipboardFormatW,evidence.c#165
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,SendMessageW,app.c#45 app.c#51 app.c#57 app.c#69 app.c#94 app.c#104 app.c#287 app.c#300 app.c#301 app.c#302 app.c#303 app.c#304 app.c#306 app.c#320 app.c#337 app.c#352 app.c#355 app.c#399 app.c#403 app.c#415 app.c#416 app.c#443 app.c#448 app.c#453 app.c#457 app.c#500 app.c#542 app.c#588 app.c#772 app.c#773 app.c#774 app.c#777 app.c#778 app.c#780 app.c#781 app.c#782 app.c#793 app.c#798
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,SetClipboardData,evidence.c#170 evidence.c#172
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,SetWindowTextW,app.c#30
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,ShowWindow,app.c#88 app.c#232 app.c#240 app.c#241 app.c#242 app.c#243 app.c#246 app.c#247 app.c#251 app.c#252 app.c#253 app.c#267 app.c#274 app.c#275 app.c#673 app.c#770 app.c#1081
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,SystemParametersInfoW,app.c#41
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,TrackPopupMenu,app.c#617
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,TranslateMessage,app.c#1087
+电脑基础信息核查软件-v2.5.2-x86.exe,USER32.dll,UpdateWindow,app.c#1082

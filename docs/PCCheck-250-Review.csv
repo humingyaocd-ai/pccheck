@@ -1,0 +1,37 @@
+﻿样本版本,规则,中文说明,级别,证据数,标记含PID 548,标记进程（非因果关系）,复核备注
+2.5.0 x64,accessto_ini_file,读写ini文件,1,2,否,1248 bcdboot.exe / 4284 MicrosoftEdgeUpdate.exe,
+2.5.0 x64,antivm_queries_computername,查询计算机名,1,47,是,548 电脑基础信息核查软件-v2.5.0-x64.exe / 1248 bcdboot.exe / 1336 rundll32.exe / 1356 UpdateNotificationMgr.exe / 2052 wifitask.exe / 2432 AppHostRegistrationVerifier.exe / 2884 MpCmdRun.exe / 3220 DFDWiz.exe / 3856 dxgiadaptercache.exe / 4188 raserver.exe / 4284 MicrosoftEdgeUpdate.exe / 4688 MbaeParserTask.exe / 4948 provtool.exe / 6460 dstokenclean.exe / 6772 MpCmdRun.exe / 7064 WpcMon.exe,
+2.5.0 x64,com_relation_api_call,调用COM相关API,1,15,无PID,,
+2.5.0 x64,create_file_intemp,在临时目录中创建文件,1,50,否,4948 provtool.exe,
+2.5.0 x64,create_log_file,创建日志文件,1,1,否,1248 bcdboot.exe,
+2.5.0 x64,enumerate_files,枚举文件和目录,1,50,否,4948 provtool.exe,
+2.5.0 x64,recon_fingerprint,收集操作系统硬件相关的指纹信息（MachineGuid，DigitalProductId，SystemBiosDate）,1,1,否,4948 provtool.exe,
+2.5.0 x64,getsysteminfo,获取系统信息,1,50,是,548 电脑基础信息核查软件-v2.5.0-x64.exe / 4948 provtool.exe,
+2.5.0 x64,ipurl_in_string,在文件内存中发现IP地址或URL,1,7,无PID,,
+2.5.0 x64,locates_browser,尝试去查找浏览器的安装位置,1,3,是,548 电脑基础信息核查软件-v2.5.0-x64.exe,
+2.5.0 x64,query_machine_timezone,包含查询计算机时区的功能,1,1,否,6520 SpeechRuntime.exe,
+2.5.0 x64,use_cryptographic_provider,使用Windows的加密API,1,50,否,6520 SpeechRuntime.exe,
+2.5.0 x64,antisandbox_get_machine_info_and_time_check ,疑似获取机器信息和检测时间,2,2,否,1336 未知 / 3220 未知,
+2.5.0 x64,antisandbox_check_software,通过检测常用办公软件来检查是否是沙箱环境,2,1,是,548 电脑基础信息核查软件-v2.5.0-x64.exe,
+2.5.0 x64,antivm_disk_size,查询系统硬盘大小，某些恶意程序会根据硬盘大小来判定是否运行在虚拟机中,2,19,是,548 电脑基础信息核查软件-v2.5.0-x64.exe / 1356 UpdateNotificationMgr.exe / 1984 rundll32.exe / 2764 MusNotification.exe / 4948 provtool.exe / 6520 SpeechRuntime.exe,
+2.5.0 x64,checks_kernel_debugger,检测内核调试器是否在调试进程,2,2,否,4948 provtool.exe / 6520 SpeechRuntime.exe,
+2.5.0 x64,enum_process_thread,枚举进程或线程,2,10,是,548 电脑基础信息核查软件-v2.5.0-x64.exe,
+2.5.0 x64,evasion_time,感知时区，常用于躲避恶意软件分析系统,2,1,否,6520 SpeechRuntime.exe,
+2.5.0 x64,get_key_state,获取按键信息,2,50,是,548 电脑基础信息核查软件-v2.5.0-x64.exe,
+2.5.0 x64,has_wmi,执行一个或多个WMI查询,2,9,是,548 电脑基础信息核查软件-v2.5.0-x64.exe,
+2.5.0 x64,look_software_reg,遍历系统上已安装的软件,2,50,是,548 电脑基础信息核查软件-v2.5.0-x64.exe,
+2.5.0 x64,many_sections,PE文件节的数量异常,2,1,无PID,,
+2.5.0 x64,mark_file,将文件属性设置为删除,2,50,否,1248 bcdboot.exe,
+2.5.0 x64,antivm_memory_available,检测系统内存大小，可能通过内存大小来判断是否运行在虚拟机中,2,1,否,4948 provtool.exe,
+2.5.0 x64,modify_memory_read_execute,调整内存访问权限为只读可执行,2,1,否,3620 msoia.exe,
+2.5.0 x64,antivm_network_adapters,检查适配器地址，可用于检测虚拟网络接口,2,1,是,548 电脑基础信息核查软件-v2.5.0-x64.exe,
+2.5.0 x64,packer_entropy,这个二进制可能包含被加密或被压缩的数据，可能被加壳,2,2,无PID,,
+2.5.0 x64,privilege_luid_check,检查系统上的唯一标识符是否具有可疑的权限,2,5,否,1248 bcdboot.exe / 3220 DFDWiz.exe,
+2.5.0 x64,read_terminal_serverKey,读取终端服务相关密钥，通常与远程桌面（RDP）相关,2,1,是,548 电脑基础信息核查软件-v2.5.0-x64.exe,
+2.5.0 x64,suspicious_shellcode_in_memory,疑似创建Shellcode,2,8,否,1248 bcdboot.exe / 1336 rundll32.exe / 2432 AppHostRegistrationVerifier.exe / 2764 MusNotification.exe / 4284 MicrosoftEdgeUpdate.exe / 6520 SpeechRuntime.exe,
+2.5.0 x64,wmi_antivm,执行一个或多个可用于识别虚拟机的WMI查询,2,1,是,548 电脑基础信息核查软件-v2.5.0-x64.exe,
+2.5.0 x64,antivm_generic_cpu,检查注册表中的CPU名称，可能被恶意程序用于检测是否运行在虚拟环境中,3,1,是,548 电脑基础信息核查软件-v2.5.0-x64.exe / 4948 provtool.exe,CPU 名称读取符合硬件采集用途。
+2.5.0 x64,control_service,向系统服务发送控制码,3,1,否,7048 rundll32.exe,控制码128，返回0，服务名为空。未证明控制成功。
+2.5.0 x64,recon_programs,收集有关已安装应用程序的信息,3,50,是,548 电脑基础信息核查软件-v2.5.0-x64.exe,卸载登记读取符合软件盘点用途。
+2.5.0 x64,queue_apc,将函数插入到线程的APC队列中，常用于线程注入,3,1,否,6520 SpeechRuntime.exe,目标进程字段为0，无法确定目标。
+2.5.0 x64,antisandbox_unhook,试图解除沙箱监控组件的函数钩子,3,1,是,548 电脑基础信息核查软件-v2.5.0-x64.exe,监控器提示丢失1条异步 NtFreeVirtualMemory 事件，未证明解除挂钩。

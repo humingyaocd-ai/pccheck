@@ -1,0 +1,797 @@
+--- a/src/collect.c
++++ b/src/collect.c
+@@ -937,7 +937,8 @@
+ }
+ #endif
+ Dataset *collect(void) { return collect_until(0); }
+-Dataset *collect_until(const U *stop) {
++Dataset *collect_until(const U *stop) { return collect_group(stop,-1); }
++Dataset *collect_group(const U *stop,I group) {
+     Dataset *d=alloc(sizeof(*d));
+     if(!d) return 0;
+     setup(&d->sections[HARDWARE],S_("hardware"),S_("硬件"),3,(const S[]){S_("类别"),S_("项目"),S_("信息")});
+@@ -951,6 +952,29 @@
+         note(&d->sections[HARDWARE],S_("计算机名读取失败"));
+     }
+     Q ticks=begin_snapshot(d);
++    if(group>=0) {
++        switch(group) {
++        case HARDWARE: hardware(d);break;
++        case SYSTEM: windows(&d->sections[SYSTEM]);windows_inventory(d,1u<<SYSTEM,stop);break;
++        case NETWORK: network(&d->sections[NETWORK]);break;
++        case FEATURES: case DRIVERS: windows_inventory(d,1u<<group,stop);break;
++        case SOFTWARE: read_software(&d->sections[SOFTWARE],stop);break;
++        case SERVICES: read_services(&d->sections[SERVICES]);break;
++        case PATHS: read_paths(&d->sections[PATHS]);break;
++        case PORTS: read_ports(&d->sections[PORTS]);break;
++        case PROCESSES: native_processes(&d->sections[PROCESSES],stop);break;
++        case ROLES: if(windows_server()) read_server_roles(&d->sections[ROLES],stop);break;
++        case POLICY:
++            setup(&d->sections[POLICY],S_("policy"),S_("安全与系统配置"),3,(const S[]){S_("类别"),S_("对象"),S_("本机信息")});
++            read_services(&d->sections[SERVICES]);
++            if(d->sections[SERVICES].note[0]) note(&d->sections[POLICY],S_("关联服务读取不完整"));
++            flags(&d->sections[POLICY]);task_names(&d->sections[POLICY],stop);service_checks(d);
++            windows_inventory(d,1u<<POLICY,stop);break;
++        default: free_dataset(d);return 0;
++        }
++        finish_snapshot(d,ticks);
++        return d;
++    }
+     if(!cancelled(stop)) hardware(d);
+     if(!cancelled(stop)) windows(&d->sections[SYSTEM]);
+     // The only concurrent writer owns SOFTWARE until joined before aggregation.
+--- a/src/app.c
++++ b/src/app.c
+@@ -518,8 +518,9 @@
+     action_buttons();
+     label(status,S_("正在取消，等待当前系统调用结束…"));
+ }
++static I retryGroup=-1;
+ static U CALLBACK worker(void *arg) {
+-    Dataset *data=collect_until(&taskStopped);
++    Dataset *data=collect_group(&taskStopped,retryGroup);
+     if(!PostMessageW((H)arg,READY,0,(IP)data)) free_dataset(data);
+     return 0;
+ }
+@@ -564,7 +565,7 @@
+     else {
+         fetching=0;
+         action_buttons();
+-        label(status,S_("无法启动采集。请重试。"));
++        retryGroup=-1; label(status,S_("无法启动采集。请重试。"));
+     }
+ }
+ static U CALLBACK export_worker(void *param) {
+@@ -573,20 +574,22 @@
+     if(!PostMessageW(app,SAVED,0,(IP)job)) release(job);
+     return 0;
+ }
++#include "filters.inc"
+ static void filter_hits(I reset) {
+     if(!file_result) { label(status,S_("请先搜索文件。")); return; }
+     if(!reset) {
+         W *v=alloc((FILE_INPUT_LIMIT+1)*sizeof(W));
+         FileSearchRequest *r=alloc(sizeof(*r));
+-        if(!v || !r || !GetWindowTextW(fileEdit,v,FILE_INPUT_LIMIT+1) || !prepare_file_search(r,v)) {
++        Range bounds;
++        if(!v || !r || !GetWindowTextW(fileEdit,v,FILE_INPUT_LIMIT+1) || !parse_terms(v,&r->terms,FILE_NAME_CAP,&r->used) || !ranges(r,&bounds)) {
+             release(v); release(r);
+-            label(status,S_("无法筛选，请在文件名框输入有效条件，每行一个。")); return;
++            label(status,S_("每行一个条件，如 *.txt、>=1024（字节）、<=2026-12-31。")); return;
+         }
+         r->contains=SendMessageW(matchButton,BM_GETCHECK,0,0)==1;
+         const Section *s=&file_result->sections[FILES];
+         viewSize=0;
+         for(U i=0;i<s->used && i<MAX_ROWS;i++)
+-            if(file_matches_request(r,s->rows[i].values[FILE_NAME])) matchesView[viewSize++]=i;
++            if(in_range(&bounds,s->rows[i].values) && (!r->used || file_matches_request(r,s->rows[i].values[FILE_NAME]))) matchesView[viewSize++]=i;
+         release(v); release(r);
+     }
+     narrowed=!reset;
+@@ -604,10 +607,43 @@
+         AppendMenuW(menu,allow_roles?8:0,2,S_("允许 PowerShell 查询服务器角色")) &&
+         AppendMenuW(menu,allow_copy?8:0,3,S_("允许复制核查证据和路径")) &&
+         AppendMenuW(menu,use_snapshot?8:0,6,S_("复用上次文件快照（非实时，最多128 MiB）")) &&
++        AppendMenuW(menu,link_snapshot?8:0,9,S_("专项全部范围附加快照文件名计数")) &&
++        AppendMenuW(menu,0,12,S_("文件筛选条件示例…")) &&
++        AppendMenuW(menu,0,10,S_("所选文件属性及数字签名…")) &&
++        AppendMenuW(menu,0,11,S_("重新采集当前基础分组")) &&
+         AppendMenuW(menu,0,7,S_("清空文件索引，下次重新扫描")) &&
+         AppendMenuW(menu,0,4,S_("运行环境自检")) &&
+         AppendMenuW(menu,0,5,S_("计算选中文件的 SHA-256"))) {
+         I choice=TrackPopupMenu(menu,0x182,r.right,r.bottom,0,app,0);
++        if(choice==12) {
++            MessageBoxW(app,S_("在文件名框每行写一个条件，再点「筛选结果」。\r\n*.txt\r\n>=1024\r\n<=1048576\r\n>=2026-01-01\r\n<=2026-12-31\r\n数字为字节，日期为修改日，均含边界。多个名字任选其一，范围须同时满足。仅筛选已留档记录。"),S_("筛选示例"),MB_OK);
++            choice=0;
++        }
++        if(choice==11) {
++            I id=active_profile();
++            if(current && selected_page()<AUDIT_TAB && id>=0 && id<SECTIONS && current->sections[id].title) {
++                retryGroup=id;
++                collect_clicked();
++            } else label(status,S_("请先采集并选择需要刷新的基础分组。"));
++            choice=0;
++        }
++        if(choice==9) {
++            link_snapshot=!link_snapshot;
++            label(status,link_snapshot?S_("专项全部范围会统计上次文件快照，请确保范围正确。"):S_("已关闭快照计数。"));
++            choice=0;
++        }
++        if(choice==10) {
++            I idx=selected_page()==FILE_TAB?selected_record():-1,dir=0;
++            W local[260];
++            typedef I (CALLBACK *Properties)(H,U,S,S);
++            H shell=GetModuleHandleW(S_("shell32.dll"));
++            Properties props=shell?(Properties)GetProcAddress(shell,"SHObjectProperties"):0;
++            if(idx<0 || !file_result || (U)idx>=file_result->sections[FILES].used || !props ||
++                !verify_local_item(file_result->sections[FILES].rows[idx].values[FILE_PATH],local,260,&dir) || dir ||
++                !props(app,2,local,0)) label(status,S_("请选中可访问的本地文件，或定位后手动查看属性。"));
++            else label(status,S_("在文件属性中查看数字签名，未显示签名页不能作为安全结论。"));
++            choice=0;
++        }
+         if(choice==4){
+             W d[260],msg[750];GetWindowTextW(dirEdit,d,260);
+             selfcheck(d,msg,750);MessageBoxW(app,msg,S_("运行环境自检"),MB_OK);choice=0;
+@@ -689,7 +725,7 @@
+     saveButton=child(S_("BUTTON"),S_("保存 Excel"),0,WS_TABSTOP|BS_PUSHBUTTON,SAVE_CMD);
+     importList=child(S_("BUTTON"),S_("导入任务清单"),0,WS_TABSTOP,125);
+     settingsButton=child(S_("BUTTON"),S_("设置 ▾"),0,WS_TABSTOP,SETTINGS_CMD);
+-    versionText=child(S_("STATIC"),S_("V2.5.2 Beta"),0,0,0);
++    versionText=child(S_("STATIC"),S_("V2.5.2 RC1"),0,0,0);
+     if(!importList || !settingsButton || !versionText) return 0;
+     cancelButton=child(S_("BUTTON"),S_("取消任务"),0,WS_TABSTOP,CANCEL_CMD);
+     status=child(S_("STATIC"),S_("离线只读采集"),0,0,0);
+@@ -905,7 +941,24 @@
+         case READY: {
+             Dataset *next=(Dataset*)lp;
+             fetching=0;
+-            if(cancelled(&taskStopped)) {
++            I id=retryGroup;
++            retryGroup=-1;
++            if(id>=0) {
++                Section *s=next?&next->sections[id]:0;
++                if(!cancelled(&taskStopped) && current && s && s->title && !s->note[0]) {
++                    if(id==PORTS) viewedPort=0;
++                    free_section(&current->sections[id]);
++                    current->sections[id]=*s;
++                    memset(s,0,sizeof(*s));
++                    format_moment(current->refreshed[id],48,&next->finished);
++                    current->partial=0;
++                    for(U k=0;k<SECTIONS;k++) if(current->sections[k].note[0])current->partial=1;
++                    refresh_page();
++                    W msg[160]; copy(msg,160,S_("仅更新当前组，其他组保留原时间 · "));
++                    append(msg,160,current->refreshed[id]);label(status,msg);
++                } else label(status,S_("重试未完整完成，已保留原数据。请检查权限或重新采集。"));
++                free_dataset(next);
++            } else if(cancelled(&taskStopped)) {
+                 free_dataset(next);
+                 retained(current);
+             } else if(next) {
+@@ -1004,7 +1057,7 @@
+ }
+ __attribute__((no_stack_protector)) void start(void) {
+     security_start();
+-    parallel_software=use_snapshot=narrowed=0; viewSize=filePage=0;
++    parallel_software=use_snapshot=link_snapshot=narrowed=0; viewSize=filePage=0;
+     heap=GetProcessHeap();
+     ICC controlsSpec={sizeof(controlsSpec),ICC_LISTVIEW_CLASSES|ICC_TAB_CLASSES};
+     if(!heap || !InitCommonControlsEx(&controlsSpec)) ExitProcess(1);
+@@ -1019,7 +1072,7 @@
+     wc.background=(H)(UP)(1+COLOR_WINDOW);
+     wc.className=S_("NativeOfflineCollectorV1");
+     if(!RegisterClassExW(&wc)) ExitProcess(1);
+-    H win=CreateWindowExW(0,wc.className,S_("电脑基础信息核查软件 V2.5.2 Beta"),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
++    H win=CreateWindowExW(0,wc.className,S_("电脑基础信息核查软件 V2.5.2 RC1"),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
+         CW_USEDEFAULT,CW_USEDEFAULT,1060,720,0,0,instance,0);
+     if(!win) {
+         MessageBoxW(0,S_("无法创建采集窗口。"),APP_NAME,MB_ICONERROR);
+--- a/src/xlsx.c
++++ b/src/xlsx.c
+@@ -313,7 +313,11 @@
+         data->partial ? S_("部分采集，详见分组或排查摘要") : data->snapshot ? S_("历史快照，非实时查询") : S_("已完成"));
+     U last=metadata+2;
+     item(a,++last,S_("保管提示"),S_("含本机资产信息，仅供授权核查。报告未加密，请妥善保管，未经授权不得外传。"));
+-    if(data->searchTerms) item(a,++last,S_("文件搜索条件"),data->searchTerms);
++    for(U k=0;k<SECTIONS;k++) if(data->refreshed[k][0]) {
++        W label[100];copy(label,100,S_("单组刷新时间 · "));append(label,100,data->sections[k].title);
++        item(a,++last,label,data->refreshed[k]);
++    }
++    if(data->searchTerms) item(a,++last,data->audit==REPORT_AUDIT?S_("历史文件快照范围（计数不计入实时明细）"):S_("文件搜索条件"),data->searchTerms);
+     end_sheet(a,ENDOF(widths),last,0);
+ }
+ static U fit_wrapped(const Record *r,const U *width,U cols) {
+--- a/src/model.h
++++ b/src/model.h
+@@ -45,7 +45,7 @@
+     Moment started, finished;
+     Q durationMs;
+     Q searchScanned, searchHits, searchDenied;
+-    I audit, partial, cancelled, snapshot;
++    I audit, partial, cancelled, snapshot; W refreshed[SECTIONS][48];
+     U auditArea, hitCount;
+     W *searchTerms;
+     struct Dataset *evidence;
+@@ -83,6 +83,7 @@
+ void add(Section *s,const S *row);
+ void add_detail(Section *s,const S *row,S detail);
+ Dataset *collect(void);
++Dataset *collect_group(const U *stop,I group);
+ Dataset *collect_until(const U *stop);
+ void collect_audit_scope(Dataset *data,U area,const U *stop);
+ I cancelled(const U *stop);
+@@ -112,6 +113,9 @@
+ I parse_terms(S text,void *terms,U width,U *used);
+ Dataset *audit(const AuditRequest *request);
+ I next_audit_hit(const Dataset *data,AuditCursor *cursor,AuditHit *hit);
++void describe_scope(W *out,size_t cap);
++I snapshot_count(S term,const U *stop,Q *hits,W *stamp);
++extern I link_snapshot;
+ extern I use_snapshot,parallel_software;
+ void clear_snapshot(void);
+ Dataset *search_files(const FileSearchRequest *request);
+--- a/src/audit.c
++++ b/src/audit.c
+@@ -131,6 +131,7 @@
+     W details[DETAIL_CAP];
+     EvidenceLink links[(FIND_AREAS-1)*EVIDENCE_LIMIT];
+     U linkCount;
++    Q cached; I cacheMissing; W cacheTime[48];
+ } InquirySummary;
+ 
+ static I read_match(const Record *row,U area,S query,U *kind,S *name,S *value,W *evidence,size_t size) {
+@@ -281,8 +282,16 @@
+             first=0;
+         }
+     }
++    if(summary->cacheTime[0] || summary->cacheMissing) {
++        if(text[0]) append(text,ENDOF(text),S_("；"));
++        if(summary->cacheMissing) { partial++; append(text,ENDOF(text),S_("文件快照未核查")); }
++        else {
++            append(text,ENDOF(text),S_("历史快照 "));append(text,ENDOF(text),summary->cacheTime);
++            append(text,ENDOF(text),S_(" 文件名命中 "));number(text,ENDOF(text),summary->cached,0);
++        }
++    }
+     S outcome=found ? S_("有发现") :
+-        software->tally[RESIDUE] ? S_("疑似卸载残留") :
++        summary->cached ? S_("历史快照有文件线索") : software->tally[RESIDUE] ? S_("疑似卸载残留") :
+         software->tally[PENDING] || services->tally[PENDING] || features->tally[PENDING] || roles->tally[PENDING] || partial ? S_("待核实") :
+         features->tally[INACTIVE] && !services->tally[INACTIVE] && !path->tally[CONFIGURED] && !roles->tally[INACTIVE] ? S_("匹配功能未启用") :
+         roles->tally[INACTIVE] ? S_("有未安装角色或功能") :
+@@ -321,6 +330,13 @@
+         if(r->area==FIND_PROCESSES) native_processes(&base->sections[PROCESSES],r->stop);
+         else if(r->area!=FIND_ALL) collect_audit_scope(base,r->area,r->stop);
+     }
++    if(link_snapshot && r->area==FIND_ALL) {
++        result->searchTerms=alloc(400*sizeof(W));
++        if(result->searchTerms) {
++            describe_scope(result->searchTerms,400);
++            if(!result->searchTerms[0])copy(result->searchTerms,400,S_("未建立可用快照"));
++        } else note(output,S_("缺少历史快照范围记录"));
++    }
+     InquirySummary *summary=alloc(sizeof(*summary));
+     if(!summary) note(output,S_("可用内存不足"));
+     else {
+@@ -336,6 +352,21 @@
+                 finish_category(summary,area);
+             }
+             U index=output->used;
++            if(link_snapshot && r->area==FIND_ALL) {
++                Q hits; W stamp[48];
++                if(snapshot_count(r->terms[key],r->stop,&hits,stamp)) {
++                    append(summary->details,DETAIL_CAP,S_("\r\n历史文件快照（非实时） "));
++                    append(summary->details,DETAIL_CAP,stamp);
++                    if(result->searchTerms) {
++                        append(summary->details,DETAIL_CAP,S_(" · "));
++                        append(summary->details,DETAIL_CAP,result->searchTerms);
++                    }
++                    append(summary->details,DETAIL_CAP,S_(" · 文件名匹配 "));
++                    number(summary->details,DETAIL_CAP,hits,0);
++                    append(summary->details,DETAIL_CAP,S_(" 项"));
++                    summary->cached=hits;copy(summary->cacheTime,48,stamp);
++                } else { summary->cacheMissing=1; result->partial=1; if(!output->note[0]) note(output,S_("快照不可用，未核查文件名")); }
++            }
+             result_row(output,summary,r->terms[key]);
+             if(output->used>index) {
+                 for(U area=1;area<FIND_AREAS;area++)
+--- a/src/native.c
++++ b/src/native.c
+@@ -107,7 +107,7 @@
+   sheet[i]=open_memstream(&data[i],&size[i]);if(!sheet[i])return 2;
+   fputs("<worksheet xmlns=\"" MAIN "\"><cols><col min=\"1\" max=\"1\" width=\"32\" customWidth=\"1\"/><col min=\"2\" max=\"2\" width=\"90\" customWidth=\"1\"/></cols><sheetData>",sheet[i]);row(i,"来源或项目","记录或说明");
+  }
+- row(0,"电脑基础信息核查软件","2.5.2 Beta Linux 精简模式 © 胡明尧");row(0,"主机",host);row(0,"本地时间",stamp);
++ row(0,"电脑基础信息核查软件","2.5.2 RC1 Linux 精简模式 © 胡明尧");row(0,"主机",host);row(0,"本地时间",stamp);
+  row(0,"范围",nt?"仅保留含关键词的记录，空表不能证明不存在":"仅本机可读线索，缺少命令或权限可能漏项，请人工核查");
+  for(int i=0;i<nt;i++)row(0,"关键词",term[i]);
+  int done=0;size_t bytes=0;
+--- a/src/filters.inc
++++ b/src/filters.inc
+@@ -0,0 +1,59 @@
++// Applied to retained rows only. Names are ORed, constraints are ANDed.
++typedef struct { Q low,high; U from,to; } Range;
++static I unsigned_value(S s,Q *out) {
++    Q n=0;
++    if(!s || !*s) return 0;
++    for(;*s;s++) {
++        U d=(U)(*s-'0');
++        if(d>9 || n>(UINT64_MAX-d)/10) return 0;
++        n=n*10+d;
++    }
++    *out=n;
++    return 1;
++}
++static U day_value(S s) {
++    U n=0;
++    for(U i=0;i<10;i++) {
++        if(i==4 || i==7) { if(s[i]!='-') return 0; }
++        else { if(s[i]<'0'||s[i]>'9') return 0; n=n*10+s[i]-'0'; }
++    }
++    static const U days[]={0,31,28,31,30,31,30,31,31,30,31,30,31};
++    U y=n/10000,m=n/100%100,d=n%100;
++    if(!y || !m || m>12 || !d || d>days[m]+(m==2 && !(y%4) && (y%100 || !(y%400)))) return 0;
++    return n;
++}
++static I ranges(FileSearchRequest *r,Range *v) {
++    *v=(Range){0,UINT64_MAX,0,99991231};
++    U out=0;
++    for(U i=0;i<r->used;i++) {
++        S s=r->terms[i];
++        if((*s=='>' || *s=='<') && s[1]=='=') {
++            I lower=*s=='>';
++            s+=2;
++            if(length(s)==10 && s[4]=='-') {
++                U n=day_value(s); if(!n)return 0;
++                if(lower && n>v->from)v->from=n;
++                if(!lower && n<v->to)v->to=n;
++            } else {
++                Q n;if(!unsigned_value(s,&n))return 0;
++                if(lower && n>v->low)v->low=n;
++                if(!lower && n<v->high)v->high=n;
++            }
++        } else {
++            for(S t=s;*t;t++) if(*t=='>'||*t=='<')return 0;
++            if(out!=i) copy(r->terms[out],FILE_NAME_CAP,s);
++            out++;
++        }
++    }
++    r->used=out;
++    return v->low<=v->high && v->from<=v->to;
++}
++static I in_range(const Range *v,W *const *fields) {
++    Q size;
++    if((v->low || v->high!=UINT64_MAX) && (!unsigned_value(fields[FILE_SIZE],&size) || size<v->low || size>v->high)) return 0;
++    if(v->from || v->to!=99991231) {
++        U date=day_value(fields[FILE_MODIFIED]);
++        if(!date || date<v->from || date>v->to)return 0;
++    }
++    return 1;
++}
+--- a/src/filefind.c
++++ b/src/filefind.c
+@@ -100,6 +100,28 @@
+     }
+ }
+ #include "snapshot.inc"
++I link_snapshot;
++void describe_scope(W *out,size_t cap){
++    if(!ready || !use_snapshot)return;
++    for(U i=0;i<ready;i++){
++        if(i)append(out,cap,S_("、"));
++        append(out,cap,slots[i].scope);
++    }
++}
++I snapshot_count(S term,const U *stop,Q *hits,W *stamp) {
++    if(!ready || !use_snapshot) return 0;
++    *hits=0;
++    format_moment(stamp,48,&snapshotStart);
++    for(U i=0;i<ready;i++) for(Block *p=slots[i].head;p;p=p->next) {
++        for(U j=0;j<p->used;) {
++            if(cancelled(stop)) return 0;
++            Entry *e=(Entry*)(void*)(p->bytes+j);
++            if(matches(e->path+e->offset,term,1)) (*hits)++;
++            j+=e->stride;
++        }
++    }
++    return 1;
++}
+ static I open_frame(Frame *frame,S path,SearchRoot *root) {
+     W query[PATH_CAP];
+     size_t size=length(path);
+@@ -262,7 +284,16 @@
+     batch.reuse=use_snapshot && same_scope(&batch);
+     if(use_snapshot && !batch.reuse) clear_snapshot();
+     if(slow_search) SetThreadPriority(GetCurrentThread(),-1);
+-    H helper=!slow_search && batch.count>1 ? CreateThread(0,0,search_worker,&batch,0,0) : 0;
++    I parallel=!slow_search && batch.count>1;
++    if(parallel) {
++        SYSINFO system={0}; MEMSTAT mem={.length=sizeof(MEMSTAT)};
++        GetNativeSystemInfo(&system);
++        if(system.processors<2 || !GlobalMemoryStatusEx(&mem) || mem.load>=85) parallel=0;
++    }
++    // No direct disk handles. Removable or unknown volumes stay serial.
++    for(U k=0;parallel && !batch.reuse && k<batch.count;k++)
++        if(GetDriveTypeW(roots[k].root)!=DRIVE_FIXED) parallel=0;
++    H helper=parallel ? CreateThread(0,0,search_worker,&batch,0,0) : 0;
+     search_worker(&batch);
+     if(helper) {
+         WaitForSingleObject(helper,0xffffffffu);
+--- a/src/test/test_ranges.c
++++ b/src/test/test_ranges.c
+@@ -0,0 +1,21 @@
++#include <assert.h>
++#include <stdio.h>
++#include "../model.h"
++#include "../filters.inc"
++size_t length(S s){size_t n=0;while(s[n])n++;return n;}
++void copy(W *d,size_t n,S s){while(n>1&&*s){*d++=*s++;n--;} *d=0;}
++int main(void) {
++    Q n;Range v;
++    assert(unsigned_value(S_("18446744073709551615"),&n)&&n==UINT64_MAX);
++    assert(!unsigned_value(S_("18446744073709551616"),&n));
++    assert(!day_value(S_("2025-02-29"))&&day_value(S_("2024-02-29"))==20240229);
++    FileSearchRequest r={.used=5,.terms={L">=10",L"*.txt",L"<=11",L">=2026-01-01",L"<=2026-12-31"}};
++    assert(ranges(&r,&v)&&r.used==1&&r.terms[0][0]=='*');
++    W *fields[FILE_COLUMNS]={[FILE_SIZE]=(W*)S_("10"),[FILE_MODIFIED]=(W*)S_("2026-12-31 12:05:10")};
++    assert(in_range(&v,fields));fields[FILE_SIZE]=(W*)S_("12");assert(!in_range(&v,fields));
++    fields[FILE_SIZE]=(W*)S_("11");fields[FILE_MODIFIED]=(W*)S_("未读取");assert(!in_range(&v,fields));
++    fields[FILE_MODIFIED]=(W*)S_("2025-12-31");assert(!in_range(&v,fields));
++    r.used=2;copy(r.terms[0],20,S_(">=2025-02-29"));assert(!ranges(&r,&v));
++    copy(r.terms[0],20,S_(">=20"));copy(r.terms[1],20,S_("<=19"));assert(!ranges(&r,&v));
++    puts("PASS range bounds, calendar, missing dates, uint64 overflow, inverted constraints");
++}
+--- a/src/test/mock.c
++++ b/src/test/mock.c
+@@ -91,7 +91,7 @@
+     (void)e;(void)k;(void)n;(void)s;(void)x;(void)y;(void)w;(void)h;(void)i;(void)v;
+     if(eq(n,S_("本软件采集结果基于计算机当前状态，仅供参考，请结合实际情况进行人工核查。"))) saw_warning=1;
+     if(!p) {
+-        assert(eq(n,S_("电脑基础信息核查软件 V2.5.2 Beta")));
++        assert(eq(n,S_("电脑基础信息核查软件 V2.5.2 RC1")));
+         assert(wndproc((H)0x1000,WM_CREATE,0,0)==0); return (H)0x1000;
+     }
+     return id ? (H)((UP)id+0x100u) : (H)0x2000;
+@@ -207,9 +207,11 @@
+     if(test_mode==28 && dpiStep==1){dpiStep=2;m->message=WM_COMMAND;m->wParam=124;return 1;}
+     if(test_mode==33 && state==2 && dpiStep==1) { dpiStep=2; cp(file_edit,S_("ool"),ENDOF(file_edit)); m->message=WM_COMMAND; m->wParam=101; return 1; }
+     if(test_mode==28 && state==2 && dpiStep==2) {
+-        dpiStep=3; cp(file_edit,S_("*.txt"),ENDOF(file_edit));
++        dpiStep=3; cp(file_edit,S_("*.txt\r\n>=128\r\n<=128\r\n>=2026-12-10\r\n<=2026-12-10"),ENDOF(file_edit));
+         m->message=WM_COMMAND; m->wParam=126; return 1;
+     }
++    if(test_mode==8 && state==1 && port_event && dpiStep==1){dpiStep=2;m->message=WM_COMMAND;m->wParam=124;return 1;}
++    if(test_mode==28 && state==3 && dpiStep==3){dpiStep=4;m->message=WM_COMMAND;m->wParam=124;return 1;}
+     if(file_test() && state<7) {
+         U at=state++;
+         if(at==0 || at==2) {
+@@ -737,14 +739,18 @@
+ B ABI SystemFunction036(void *p,U len) {memset(p,0x61,len);return 1;}
+ H ABI CreatePopupMenu(void) {return (H)600;}
+ I ABI AppendMenuW(H menu,U flags,UP id,S text) {return menu && text && id && flags<=8;}
+-I ABI TrackPopupMenu(H menu,U flags,I x,I y,I z,H owner,const RECT *r) {return test_mode==8 ? 8 : test_mode==33 ? 6 : test_mode==28 ? (dpiStep==1 ? 1:3) : test_mode==19?2:3;}
++I ABI TrackPopupMenu(H menu,U flags,I x,I y,I z,H owner,const RECT *r) {return test_mode==8 ? (dpiStep==1?8:11) : test_mode==33 ? 6 : test_mode==28 ? (dpiStep==1 ? 1:dpiStep==4?10:3) : test_mode==19?2:3;}
+ I ABI DestroyMenu(H h) {return 1;}
+ I ABI GetWindowRect(H h,RECT *r) {memset(r,0,sizeof(*r));return 1;}
+ H ABI GetCurrentThread(void) {return (H)12;}
+ I ABI SetThreadPriority(H h,I priority) {assert(h==(H)12 && priority==-1);return 1;}
+ void ABI Sleep(U ms) {assert(ms==8);}
++static I ABI mock_properties(H owner,U kind,S local,S page){
++    assert(test_mode==28 && kind==2 && eq(local,searched_path()) && !page);dpiStep=5;return 1;
++}
+ void *ABI GetProcAddress(H kernel,const char *name) {
+     assert(kernel==(H)1);
++    if(!strcmp(name,"SHObjectProperties")) return mock_properties;
+     if(!strcmp(name,"SetDefaultDllDirectories")) return test_mode==25 ? NULL : restrict_dll;
+     if(!strcmp(name,"SetDllDirectoryW")) return drop_current;
+     if(!strcmp(name,"IsWow64Process2")) return test_mode==25 ? NULL : mock_host_machine;
+@@ -1095,6 +1101,7 @@
+         return 0;
+     }
+     if(test_mode==6) assert(group_mask==7);
++    if(test_mode==28)assert(dpiStep==5);
+     if(test_mode==8) assert(searchThreads>=2 && software_mask==3);
+     if(test_mode==10) assert(detail_shown);
+     if(test_mode==16) assert(saw_ip);
+--- a/src/test/bench_snapshot.c
++++ b/src/test/bench_snapshot.c
+@@ -0,0 +1,34 @@
++// Linux harness for the same cache and matcher used by the Windows application.
++#include <stdio.h>
++#include <stdlib.h>
++#include <assert.h>
++#include <time.h>
++#include "../filefind.c"
++void *alloc(size_t n){return calloc(1,n);}
++void release(void *p){free(p);}
++I cancelled(const U *flag){return flag && *flag;}
++void format_moment(W *out,size_t n,const Moment *stamp){out[0]=0;}
++size_t length(S p){size_t n=0;while(p[n])n++;return n;}
++I CompareStringOrdinal(S a,I n,S b,I m,I ignore){return *a==*b?2:1;}
++int main(void){
++    W path[]=L"D:\\demo\\000000.dat", stamp[48];
++    FIND_DATA data={0};Q hits;
++    const size_t n=ENDOF(path)-1;
++    use_snapshot=1;
++    clock_t a=clock();
++    for(U i=0;i<1000000;i++){
++        U value=i;for(int j=0;j<6;j++){path[13-j]='0'+value%10;value/=10;}
++        remember(slots,&data,path,n,8);
++    }
++    assert(!slots->failed);ready=1;
++    clock_t b=clock();
++    assert(snapshot_count(S_("123456.dat"),0,&hits,stamp)&&hits==1);
++    clock_t c=clock();
++    assert(snapshot_count(S_("*999.dat"),0,&hits,stamp)&&hits==1000);
++    clock_t d=clock();
++    U stopped=1;assert(!snapshot_count(S_("*"),&stopped,&hits,stamp));
++    printf("1M metadata rows, %u blocks, CPU seconds: build %.4f, substring %.4f, glob %.4f\n",blocks,(double)(b-a)/CLOCKS_PER_SEC,(double)(c-b)/CLOCKS_PER_SEC,(double)(d-c)/CLOCKS_PER_SEC);
++    clear_snapshot();assert(!blocks&&!ready&&!slots->head);
++    blocks=MAX_BLOCKS;remember(slots,&data,path,n,8);assert(slots->failed&&!slots->head);
++    clear_snapshot();puts("PASS counts, cancellation, clear, budget fallback");
++}
+--- a/src/test/test_exe.py
++++ b/src/test/test_exe.py
+@@ -119,6 +119,9 @@
+             part=ET.fromstring(z.read(member))
+             assert not any(node.tag.endswith("}f") for node in part.iter())
+         assert not any("external" in member.lower() or ".bin" in member.lower() for member in z.namelist())
++    import os,shutil
++    if mode in (0,8,9) and os.environ.get("PCCHECK_FIXTURES"):
++        shutil.copyfile(out,Path(os.environ["PCCHECK_FIXTURES"])/("mock"+str(mode)+".xlsx"))
+     workbook=load_workbook(out,data_only=False)
+     overview=workbook["报告概览"]
+     assert overview["B6"].value=="LAB-01" and overview["B13"].value=="胡明尧"
+@@ -224,6 +227,7 @@
+ has(restricted,"报告概览","系统服务","采集失败",0,"本机服务枚举权限不足或服务管理器不可用")
+ has(restricted,"环境变量","系统 PATH","3",r"\\server\Tools")
+ filtered=run(8)
++assert any(row[0]=="单组刷新时间 · 已安装软件" for row in filtered["报告概览"].values)
+ assert "已安装软件" in filtered.sheetnames
+ denied=run(9)
+ has(denied,"已安装软件","Cherry Studio","1.2.3","Example","本机 64 位","登记格式异常","仅有安装登记")
+--- a/scripts/test_history.py
++++ b/scripts/test_history.py
+@@ -0,0 +1,32 @@
++from playwright.sync_api import sync_playwright
++from pathlib import Path
++import os,sys,subprocess,shutil,tempfile
++root=Path(__file__).resolve().parents[1]
++fixtures=Path(sys.argv[1]).resolve()
++with tempfile.TemporaryDirectory(dir=root) as tmp,sync_playwright() as api:
++ browser=api.chromium.launch(executable_path=shutil.which('chromium'),args=['--disable-background-networking'])
++ page=browser.new_page(offline=True)
++ page.on('pageerror',lambda e:print(e))
++ page.goto((root/'USB/历史对比.html').as_uri())
++ def test(x,y,n):
++  page.set_input_files('#older',x)
++  page.set_input_files('#newer',y)
++  page.click('#start')
++  page.wait_for_function("!document.getElementById('start').disabled")
++  print(n,page.inner_text('#message')[:70] if n=='bad' else page.inner_text('#counts'))
++  if n=='bad':assert not page.is_visible('#view')
++  else:
++   assert page.is_visible('#view'),page.inner_text('#message')
++   assert (page.locator('#rows tr').count()>0)==(n=='change')
++ a=fixtures/'mock0.xlsx'
++ test(a,a,'same')
++ test(a,fixtures/'mock9.xlsx','change')
++ broken=Path(tmp)/'bad.xlsx';data=bytearray(a.read_bytes());data[125]^=1;broken.write_bytes(data)
++ test(a,broken,'bad')
++ for script in ('native','run'):
++  d=Path(tmp)/script
++  shutil.copytree(root/'USB',d)
++  subprocess.run(['sh',str(d/('Linux/'+script+'.sh')),'run'],capture_output=True,timeout=60,check=True)
++  report=next((d/'Reports').glob('*.xlsx'))
++  test(report,report,script)
++ browser.close()
+--- a/scripts/test_history_node.py
++++ b/scripts/test_history_node.py
+@@ -0,0 +1,40 @@
++"""Run actual history page JS offline using Node, with ElementTree and a small DOM shim."""
++import tempfile,shutil,subprocess,sys,json
++from pathlib import Path
++root=Path(__file__).resolve().parents[1]
++src=(root/'USB/历史对比.html').read_text().split('<script>')[1].split('</script>')[0]
++shim=r"""
++const fs=require("fs"),assert=require('assert');
++class DOMParser{
++ parseFromString(s){
++ let doc=JSON.parse(require('child_process').execFileSync('python3',['-c',`
++import sys,json,xml.etree.ElementTree as T
++x=T.fromstring(sys.stdin.read())
++print(json.dumps(dict(sheets=[i.attrib for i in x.findall('.//{*}sheet')],rows=[[[c.tag.split('}')[-1],c.get('t'),''.join(c.itertext())] for c in r] for r in x.findall('.//{*}sheetData/{*}row')])))
++`],{input:s,maxBuffer:80000000}));
++ return {querySelector:()=>null,querySelectorAll:t=>t==='sheet'?doc.sheets.map(x=>({getAttribute:y=>x[y]})):doc.rows.map(r=>({children:r.map(([localName,v,textContent])=>({localName,textContent,getAttribute:y=>v}))}))}
++ }}
++let map={};function Option(){}
++let document={getElementById:id=>map[id]??=( {value:'',add(){},replaceChildren(){},insertRow(){return {insertCell(){return {}}}}} )};
++"""
++test=r"""
++(async()=>{
++ function f(name){let b=fs.readFileSync(name);return {size:b.length,arrayBuffer:()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}}
++ for(let [x,y,expected] of tests){
++ $('older').files=[f(x)];$('newer').files=[f(y)];
++ await $('start').onclick();
++ if(expected==='invalid')assert($('view').hidden);
++ else {assert(!$('view').hidden,$('message').textContent);assert.equal(changes.length>0,expected==='changed')}
++ console.log('PASS',expected,changes.length)
++ }
++})().catch(e=>{console.error(e);process.exitCode=1})
++"""
++with tempfile.TemporaryDirectory(dir=root) as tmp:
++ d=Path(tmp);a=Path(sys.argv[1]).resolve();w=a/'mock0.xlsx';bad=d/'bad.xlsx';b=bytearray(w.read_bytes());b[125]^=1;bad.write_bytes(b)
++ cases=[[w,w,'same'],[w,a/'mock9.xlsx','changed'],[w,bad,'invalid']]
++ for script in ('native','run'):
++  usb=d/script;shutil.copytree(root/'USB',usb)
++  subprocess.run(['sh',str(usb/('Linux/'+script+'.sh')),'run'],stdout=subprocess.DEVNULL,timeout=60,check=True)
++  r=next((usb/'Reports').glob('*.xlsx'));cases.append([r,r,script])
++ js=d/'test.js';js.write_text(shim+src+'\nconst tests='+json.dumps(cases,default=str)+';\n'+test)
++ subprocess.run(['node',str(js)],check=True,timeout=90)
+--- a/scripts/bench_snapshot.sh
++++ b/scripts/bench_snapshot.sh
+@@ -0,0 +1,7 @@
++#!/bin/sh
++set -eu
++cd "$(dirname "$0")/../src"
++tmp=$(mktemp -d ./bench.XXXXXXXX)
++trap 'rm -f "$tmp/bench"; rmdir "$tmp"' EXIT
++gcc -O2 -fshort-wchar -ffunction-sections -fdata-sections -Wl,--gc-sections -DCORE_BUILD=0 test/bench_snapshot.c -o "$tmp/bench"
++"$tmp/bench"
+--- a/scripts/million_linux.py
++++ b/scripts/million_linux.py
+@@ -0,0 +1,22 @@
++"""Offline synthetic benchmark, run on a dedicated workspace with spare disk space."""
++from pathlib import Path
++import tempfile,time,shutil,subprocess,os,openpyxl
++with tempfile.TemporaryDirectory(dir='.') as tmp:
++ d=Path(tmp).resolve()
++ usb=d/'usb'
++ shutil.copytree(Path(__file__).resolve().parents[1]/'USB',usb)
++ (usb/'files.txt').write_text('*.hit\n*.absent\n')
++ root=d/'data';root.mkdir()
++ for j in range(1000):
++  p=root/str(j);p.mkdir()
++  src=p/'0.hit';src.touch()
++  for i in range(1,1000):os.link(src,p/(str(i)+'.dat'))
++ start=time.monotonic()
++ result=subprocess.run(['sh',str(usb/'Linux/start.sh')],input=f'3\n2\n{root}\n0\n',text=True,capture_output=True,timeout=240,check=True)
++ print('Linux elapsed',round(time.monotonic()-start,3),flush=True)
++ wb=openpyxl.load_workbook(next((usb/'Reports').glob('*.xlsx')))
++ scope=list(wb['搜索范围'].values)[1]
++ print('files,hits,skip,error',scope[1:5],flush=True)
++ assert int(scope[1])==1000000 and int(scope[2])==1000
++ assert {r[1] for r in list(wb['文件搜索'].values)[1:]}=={str(root/str(j)/'0.hit') for j in range(1000)}
++ print('PASS 1 million names, 1000 distinct files, 1000 directories')
+--- a/USB/历史对比.html
++++ b/USB/历史对比.html
+@@ -0,0 +1,86 @@
++<!doctype html><html lang="zh-CN"><meta charset="utf-8">
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
++<title>PCCheck · 离线报告对比</title>
++<style>
++body{margin:4vw auto;padding:0 4vw;max-width:1180px;background:#f3f6fa;color:#13314a;font:15px/1.6 system-ui}small{color:#007263;font-weight:700}h1{margin:6px 0}section,article{background:white;border:1px solid #d8e3ec;padding:18px;border-radius:10px;margin:16px 0}section{display:flex;align-items:end;flex-wrap:wrap;gap:22px}label{font-weight:bold}input,select,button{display:block;font:inherit;padding:7px;border:1px solid #c3d4e0;border-radius:5px}input{max-width:245px}button{background:#135777;color:white;cursor:pointer}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{padding:10px;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#194568;color:white}tr:nth-child(even){background:#edf5fa}#message{font-weight:bold;color:#8a4400}footer{color:#586e81}
++</style>
++<small>PCCheck　/　2.5.2 RC1　·　本地处理</small>
++<h1>历史报告对比</h1>
++仅选择本工具直接生成的同机、同类型 XLSX。每份最多 32 MiB。请勿用办公软件另存后再导入。
++<section><label>① 较早报告<input type=file id=older accept=".xlsx"></label><label>② 较新报告<input type=file id=newer accept=".xlsx"></label><button id=start>开始对比</button><button id=reset>清空</button></section>
++<p id=message>按完整行核对，忽略行顺序。字段变化显示为一条减少和一条新增。减少不代表卸载。</p>
++<article hidden id=view><section><label>工作表<select id=sheet></select></label><label>变化类型<select id=kind><option value="">全部</option><option>新增</option><option>减少</option><option>未比较</option></select></label><label>过滤关键字<input id=query></label><button id=prev>上一页</button><button id=next>下一页</button></section><p id=counts></p>
++<table><thead><tr><th style="width:15%">工作表</th><th style="width:12%">变化</th><th>记录内容</th></tr></thead><tbody id=rows></tbody></table></article>
++<footer>请先核对原报告的时间、范围及采集完整性。运行进程、端口及时间等动态字段会产生差异。相同主机名不能唯一确定设备。页面不上传数据。© 胡明尧</footer>
++<script>
++"use strict";
++const $=id=>document.getElementById(id),dec=new TextDecoder("utf-8",{fatal:true});
++function check(x,msg="报告结构不支持或数据损坏"){if(!x)throw Error(msg)}
++const crcTab=Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i>>>1)^((i&1)?0xedb88320:0);return i});
++function crc(a){let v=-1;for(const c of a)v=crcTab[(v^c)&255]^(v>>>8);return (~v)>>>0}
++async function load(file){
++ check(file&&file.size<=33554432&&file.size>=22,"请选择两份不超过 32 MiB 的报告");
++ let buf=await file.arrayBuffer(),dv=new DataView(buf),a=new Uint8Array(buf),p=0,m=new Map;
++ const u=i=>dv.getUint32(i,true),h=i=>dv.getUint16(i,true),end=a.length-22;
++ check(u(end)===0x06054b50&&h(end+20)===0);
++ while(p<end&&u(p)===0x04034b50){
++  check(!h(p+6)&&!h(p+8)&&!h(p+28)&&h(p+26)<128&&m.size<96,"仅支持工具生成的未压缩原始报告");
++  const l=h(p+26),n=u(p+18),k=dec.decode(a.subarray(p+30,p+30+l)),b=p+30+l;
++  check(!m.has(k)&&/^(?:\[Content_Types\]\.xml|_rels\/\.rels|xl\/(?:_rels\/workbook\.xml\.rels|styles\.xml|workbook\.xml|worksheets\/sheet\d+\.xml))$/.test(k));
++  const chunk=a.subarray(b,b+n);check(n===u(p+22)&&b+n<=end&&crc(chunk)===u(p+14));m.set(k,chunk);p=b+n;
++ }
++ check(p===u(end+16)&&m.size===h(end+10)&&u(p)===0x02014b50);
++ function xml(k){
++  check(m.has(k));let text=dec.decode(m.get(k));check(!/<!|<\?|<f[ >]|<hyperlink/i.test(text.replace(/^<\?xml [^?]+\?>/,'')));
++  let doc=new DOMParser().parseFromString(text,'application/xml');check(!doc.querySelector('parsererror, f, hyperlink, externalReference'));return doc
++ }
++ let sheets=new Map(),index=0,total=0;
++ for(let s of xml('xl/workbook.xml').querySelectorAll('sheet')){
++  let title=s.getAttribute('name');check(title&&!sheets.has(title)&&s.getAttribute('sheetId')==String(++index));
++  let matrix=[],part=xml('xl/worksheets/sheet'+index+'.xml');
++  for(let row of part.querySelectorAll('sheetData > row')){
++   let cells=[];for(let c of row.children){
++    check(++total<=350000&&cells.length<32&&c.localName==='c'&&['inlineStr','n'].includes(c.getAttribute('t')));
++    cells.push(c.textContent);
++   }matrix.push(cells)
++  }sheets.set(title,matrix)
++ }
++ let overview=[...sheets.values()][0];check(overview&&overview.flat().join('|').includes('胡明尧'),"无法确认报告类型");
++ let field=(...keys)=>overview.find(r=>keys.includes(r[0]))?.[1];
++ let host=field('系统计算机名','真实主机名','主机'),time=field('开始时间','采集开始','本地时间');
++ check(host&&time,"未找到主机名或时间");
++ sheets.delete(sheets.keys().next().value);
++ return {host,time,sheets}
++}
++let changes=[],page=0;
++function draw(){
++ let q=$('query').value.toLowerCase(),all=changes.filter(r=>(!$('sheet').value||r[0]===$('sheet').value)&&(!$('kind').value||r[1]===$('kind').value)&&r[2].toLowerCase().includes(q));
++ page=Math.max(0,Math.min(page,Math.ceil(all.length/100)-1));$('counts').textContent='本次 '+changes.length+' 条 · 当前筛选 '+all.length+' 条 · 第 '+(page+1)+' 页';
++ $('rows').replaceChildren();for(let row of all.slice(page*100,page*100+100)){let tr=$('rows').insertRow();for(let v of row)tr.insertCell().textContent=v}
++ $('prev').disabled=!page;$('next').disabled=(page+1)*100>=all.length
++}
++function clear(){changes=[];page=0;$('view').hidden=true;$('rows').replaceChildren();$('sheet').replaceChildren(new Option('全部',''));$('kind').value=$('query').value='';$('message').textContent='请选择报告并核对时间顺序。'}
++$('older').onchange=$('newer').onchange=clear;
++$('start').onclick=async()=>{
++ clear();let controls=['start','older','newer','reset'];controls.forEach(i=>$(i).disabled=true);
++ try{
++  let a=await load($('older').files[0]),b=await load($('newer').files[0]);
++  check(a.host===b.host,'主机名不同，已停止对比。');
++  check([...a.sheets.keys()].some(k=>k!=='采集完整性'&&b.sheets.has(k)),'没有共同数据表');
++  for(let k of new Set([...a.sheets.keys(),...b.sheets.keys()])){
++   let x=a.sheets.get(k),y=b.sheets.get(k);
++   $('sheet').add(new Option(k,k));
++   if(!x||!y||!x.length||JSON.stringify(x[0])!==JSON.stringify(y[0])){changes.push([k,'未比较','工作表缺失或字段不一致']);continue}
++   let counts=new Map;
++   for(let [set,sign] of [[x,-1],[y,1]])for(let r of set.slice(1)){let id=JSON.stringify(r);counts.set(id,(counts.get(id)||0)+sign)}
++   for(let [id,n] of counts)if(n){let r=JSON.parse(id);changes.push([k,n>0?'新增':'减少',(Math.abs(n)>1?'×'+Math.abs(n)+' ':'')+r.map((v,i)=>v?(x[0][i]||i+1)+'　'+v:'').filter(Boolean).join(' ｜ ')])}
++  }
++  $('message').textContent=a.host+'　'+a.time+' → '+b.time+'　新增 '+changes.filter(r=>r[1]==='新增').length+' 组，减少 '+changes.filter(r=>r[1]==='减少').length+' 组。变更拆为增减，重复行合并计数。';
++  $('view').hidden=false;draw()
++ }catch(e){clear();$('message').textContent=e.message}
++ finally{controls.forEach(i=>$(i).disabled=false)}
++}
++$('query').oninput=$('sheet').onchange=$('kind').onchange=()=>{page=0;draw()};
++$('prev').onclick=()=>{page--;draw()};$('next').onclick=()=>{page++;draw()};
++$('reset').onclick=()=>{clear();$('older').value=$('newer').value=''};
++</script></html>
+--- a/USB/使用说明.txt
++++ b/USB/使用说明.txt
+@@ -1,4 +1,4 @@
+-电脑基础信息核查软件 V2.5.2 Beta · 隔离测试版        版权所有 © 胡明尧
++电脑基础信息核查软件 V2.5.2 RC1 · 隔离测试版        版权所有 © 胡明尧
+ 
+ 一、先将整个 PCCheck 文件夹解压到授权 U 盘，保留目录结构。无需安装 Excel 或 WPS。
+ 使用普通用户在非生产测试机试运行，确认系统策略允许和目录可写。本次为未签名测试构建，保留安全防护。
+@@ -56,3 +56,16 @@
+ 3. 设置中可选「基础采集时并行读取软件登记」，仅本次进程有效。默认串行。新增一个工作线程与网络、服务等采集重叠，创建失败回退串行，汇总前等待完成。高负载设备建议使用默认模式。
+ 4. 完成后状态栏显示已初始化数据组数量、有提示和无记录数量。无记录统计不含已有提示的组。数据组与 Excel 分表口径不同，请结合完整性页判断。
+ 5. 登记的图标程序缺失但安装目录存在时，显示仅有安装登记并标注冲突原因。权限不足或缺少路径不能单独确认卸载。
++
++六、RC1 新增操作
++1. 文件搜索完成后，将下面几行填在文件名框，点「筛选结果」。不要点开始搜索。每个上下限都可省略，文件名可不填。多个文件名为任选，限制条件需全部满足。
++*.txt
++>=1024
++<=1048576
++>=2026-01-01
++<=2026-12-31
++上例为 2026 年修改，大小 1 KiB 到 1 MiB 的 txt 文件，单位为字节，包含边界。设置提供示例。日期不明的项不参与日期筛选。筛选仅作用于已留档记录，保存仍导出原集合。
++2. 设置中开启「复用上次文件快照」，指定目录或盘符完成一次扫描。再开启「专项全部范围附加快照文件名计数」，在专项排查选择全部范围。摘要显示历史文件名计数，详情列出范围、时间。普通词做包含匹配，* 和 ? 使用通配匹配。文件名线索不是正在运行或已安装的证据，不计入实时命中明细。未建立快照会标记不完整。请在换盘、改权限或需要最新数据时清空重扫。
++3. 基础采集后选择具体页面或操作系统子组，设置 → 重新采集当前基础分组。重试无提示且未取消才替换该组，其余保留。概览末尾会记录刷新时间，基础报告时间仍为初次采集。需要全机同一批次数据时重新基础采集。服务相关策略组会读取关联服务，重试端口清除之前的手动端口视图。
++4. 文件搜索结果选中一行，设置 → 所选文件属性及数字签名。使用 Windows 原生属性页，人工作签名核对。无签名页、未知状态或无法检查吊销均不能据此认定文件安全。系统组件可能有独立网络行为，严格隔离环境请保持断网。
++5. 同目录「历史对比.html」在现代浏览器本地打开。选择同机同类的两份本工具原始 XLSX，点开始对比。每份不超过32 MiB、35万单元格、96个ZIP条目。支持按表、增减类型和文字筛选。只对比原始数据行，忽略顺序和概览，改值拆为减少和新增。请另核对采集时间、筛选范围和完整性。请勿选择不可信文件。无界面终端的报告可带到获授权的离线电脑上对比。
+--- a/USB/Linux/bin/pc.pl
++++ b/USB/Linux/bin/pc.pl
+@@ -252,7 +252,7 @@
+  my $d=outdir() or die "目录不可用，请从菜单 5 选择可写本地目录。\n";
+  my $status=$cancel?'已取消，数据不完整':keys(%warn)?'部分完成':'完成';
+  my @others=@s;@s=();$total=0;my $r=sheet('报告概览',qw(项目 说明));
+- row($r,'计算机名称',$id);row($r,'真实主机名',$host);row($r,'任务',$kind);row($r,'采集开始',stamp($when));row($r,'采集结束',stamp());row($r,'状态',$status);row($r,'执行 UID',$>);row($r,'版本','Linux 2.5.2 Beta · 胡明尧');
++ row($r,'计算机名称',$id);row($r,'真实主机名',$host);row($r,'任务',$kind);row($r,'采集开始',stamp($when));row($r,'采集结束',stamp());row($r,'状态',$status);row($r,'执行 UID',$>);row($r,'版本','Linux 2.5.2 RC1 · 胡明尧');
+  row($r,'说明','仅供授权核查，未加密。依据当前可读取信息生成，请人工复核。');
+  for(sort keys %warn){row($r,'提示',$_);sayx("提示  $_")}
+  for(@others){row($r,$_->[0],scalar(@{$_->[1]})-1)}row($r,'采集耗时（秒）',time-$when);
+@@ -338,7 +338,7 @@
+  else{die "操作无效\n"}
+  save()
+ }
+-sayx('电脑基础信息核查软件  Linux 2.5.2 Beta    © 胡明尧');
++sayx('电脑基础信息核查软件  Linux 2.5.2 RC1    © 胡明尧');
+ sayx("主机 $host   $arch   UID $>   默认保存到工具包根目录的 Reports");
+ sayx('报告未加密，仅供授权核查，请人工复核。');
+ if($mode ne 'start'){eval {task($mode)};if($@){sayx($@);exit 2}exit($cancel?130:0)}

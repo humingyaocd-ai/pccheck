@@ -1,0 +1,16 @@
+gcc -fanalyzer app.c
+gcc -fanalyzer audit.c
+gcc -fanalyzer cli.c
+gcc -fanalyzer collect.c
+gcc -fanalyzer evidence.c
+gcc -fanalyzer filefind.c
+gcc -fanalyzer folder.c
+gcc -fanalyzer lists.c
+gcc -fanalyzer native.c
+gcc -fanalyzer ports.c
+gcc -fanalyzer security.c
+gcc -fanalyzer server.c
+gcc -fanalyzer store.c
+gcc -fanalyzer time.c
+gcc -fanalyzer win32.c
+gcc -fanalyzer xlsx.c

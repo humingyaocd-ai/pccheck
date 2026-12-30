@@ -1,0 +1,34 @@
+# Build & test intermediates
+src/build/
+rebuilt/
+src/test/mock.so
+test_ranges
+fixtures/*.xlsx
+__pycache__/
+*.py[cod]
+*.o
+*.elf
+*.a
+*.def
+*.tmp
+
+# Compiled binaries (built automatically from source by CI / release workflow)
+USB/Windows/*.exe
+USB/ServerCore/*.exe
+USB/Linux/bin/pc-native-x64
+USB/SHA256SUMS.txt
+SHA256SUMS.txt
+
+# Local reports / scratch outputs
+USB/Reports/*.xlsx
+USB/Reports/*.csv
+USB/Reports/*.log
+USB/Reports/*.txt
+
+# Secrets & private signing keys (NEVER commit)
+*.pfx
+*.p12
+*.key
+*.pem
+.env
+.env.*

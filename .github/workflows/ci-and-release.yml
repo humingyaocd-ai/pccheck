@@ -1,0 +1,229 @@
+name: CI & Release (SignPath Ready)
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build, Test & Security Audit
+    runs-on: ubuntu-24.04
+    outputs:
+      windows_artifact_id: ${{ steps.upload-win-unsigned.outputs.artifact-id }}
+      release_version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install toolchain and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils gcc gcc-multilib zlib1g-dev python3-pip nodejs zip
+          python3 -m pip install --break-system-packages -r requirements-dev.txt
+
+      - name: Build Linux native module (Static PIE + Full RELRO)
+        run: |
+          mkdir -p USB/Windows USB/ServerCore USB/Linux/bin USB/Reports fixtures
+          sh scripts/native-build.sh
+          python3 scripts/native_test.py
+          python3 scripts/linux_test.py
+
+      - name: Build Windows PE binaries and run full PE/ELF security gate
+        run: |
+          PCCHECK_FIXTURES="$PWD/fixtures" sh scripts/rebuild-and-test.sh
+
+      - name: Sync built Windows binaries into USB layout
+        run: |
+          cp rebuilt/电脑基础信息核查软件-v2.5.2-x64.exe USB/Windows/电脑基础信息核查软件-v2.5.2-x64.exe
+          cp rebuilt/电脑基础信息核查软件-v2.5.2-x86.exe USB/Windows/电脑基础信息核查软件-v2.5.2-x86.exe
+          cp rebuilt/电脑基础信息核查软件-Core-v2.5.2-x64.exe USB/ServerCore/PCCheck-Core.exe
+
+      - name: Run offline HTML diff, feature, benchmark, range & static analyzer suites
+        run: |
+          python3 scripts/test_history_node.py fixtures
+          python3 scripts/test_v252_features.py
+          sh scripts/bench_snapshot.sh
+          gcc -O2 -fshort-wchar src/test/test_ranges.c -o test_ranges
+          ./test_ranges
+          sh scripts/analyze.sh
+
+      - name: Verify PE metadata consistency for SignPath
+        id: meta
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          src = Path("src/build.py").read_text(encoding="utf-8")
+          m = re.search(r"VERSION\s*=\s*\((\d+),\s*(\d+),\s*(\d+),\s*(\d+)\)", src)
+          assert m, "VERSION tuple not found in src/build.py"
+          ver = ".".join(m.groups())
+          short_ver = ".".join(m.groups()[:3])
+          targets = [
+              Path(f"USB/Windows/电脑基础信息核查软件-v{short_ver}-x64.exe"),
+              Path(f"USB/Windows/电脑基础信息核查软件-v{short_ver}-x86.exe"),
+              Path("USB/ServerCore/PCCheck-Core.exe"),
+          ]
+          for t in targets:
+              data = t.read_bytes()
+              assert "电脑基础信息核查软件".encode("utf-16le") in data, f"Missing ProductName in {t}"
+              assert ver.encode("utf-16le") in data, f"Missing ProductVersion {ver} in {t}"
+              assert "胡明尧".encode("utf-16le") in data, f"Missing CompanyName/Copyright in {t}"
+          print(f"Verified PE metadata across {len(targets)} binaries: version={ver}")
+          with open(Path.home() / "ver.txt", "w", encoding="utf-8") as f:
+              f.write(short_ver)
+          PY
+          echo "version=$(cat ~/ver.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Stage Windows executables for signing
+        run: |
+          mkdir -p staging-win/Windows staging-win/ServerCore
+          cp USB/Windows/电脑基础信息核查软件-v*.exe staging-win/Windows/
+          cp USB/ServerCore/PCCheck-Core.exe staging-win/ServerCore/
+
+      - name: Upload unsigned Windows binaries artifact (for SignPath)
+        id: upload-win-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-binaries-unsigned
+          path: staging-win/
+          retention-days: 14
+
+      - name: Refresh unsigned USB SHA256SUMS and stage full USB bundle
+        run: |
+          (cd USB && find . -type f ! -name 'SHA256SUMS.txt' ! -path './Reports/*' | LC_ALL=C sort | sed 's|^\./||' | xargs sha256sum > SHA256SUMS.txt)
+          (cd USB && sha256sum -c SHA256SUMS.txt)
+          mkdir -p dist-unsigned
+          zip -r "dist-unsigned/PCCheck-v${{ steps.meta.outputs.version }}-USB-unsigned.zip" USB/
+
+      - name: Upload unsigned USB bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: usb-bundle-unsigned
+          path: dist-unsigned/
+          retention-days: 14
+
+  signpath-sign:
+    name: Sign Windows Binaries via SignPath Foundation
+    needs: build-and-test
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      vars.SIGNPATH_ENABLED == 'true'
+    runs-on: windows-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Submit signing request to SignPath.io
+        id: sign
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'pccheck' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'default' }}
+          github-artifact-id: ${{ needs.build-and-test.outputs.windows_artifact_id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-win
+
+      - name: Verify Authenticode signatures on all 3 Windows binaries
+        shell: pwsh
+        run: |
+          $files = @(
+            Get-ChildItem -Path "signed-win\Windows\*.exe"
+            Get-Item -Path "signed-win\ServerCore\PCCheck-Core.exe"
+          )
+          if ($files.Count -ne 3) {
+            throw "Expected 3 signed executables, found $($files.Count)"
+          }
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $f.FullName
+            Write-Host "$($f.Name): Status=$($sig.Status), Subject=$($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne 'Valid') {
+              throw "Invalid signature on $($f.FullName): $($sig.Status)"
+            }
+            if ($sig.TimeStamperCertificate -eq $null) {
+              throw "Missing RFC 3161 timestamp on $($f.FullName)"
+            }
+          }
+
+      - name: Upload signed Windows binaries artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-binaries-signed
+          path: signed-win/
+          retention-days: 30
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-and-test, signpath-sign]
+    if: >-
+      always() &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      needs.build-and-test.result == 'success' &&
+      (needs.signpath-sign.result == 'success' || needs.signpath-sign.result == 'skipped')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download unsigned USB bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: usb-bundle-unsigned
+          path: release-work/unsigned
+
+      - name: Download signed Windows binaries (when SignPath enabled)
+        if: needs.signpath-sign.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-binaries-signed
+          path: release-work/signed-win
+
+      - name: Assemble final release assets and checksums
+        id: pack
+        run: |
+          VER="${{ needs.build-and-test.outputs.release_version }}"
+          mkdir -p release-assets release-work/stage
+          unzip -q "release-work/unsigned/PCCheck-v${VER}-USB-unsigned.zip" -d release-work/stage
+          if [ "${{ needs.signpath-sign.result }}" = "success" ]; then
+            cp release-work/signed-win/Windows/*.exe release-work/stage/USB/Windows/
+            cp release-work/signed-win/ServerCore/PCCheck-Core.exe release-work/stage/USB/ServerCore/
+            SUFFIX="signed"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            SUFFIX="unsigned"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+          (cd release-work/stage/USB && find . -type f ! -name 'SHA256SUMS.txt' ! -path './Reports/*' | LC_ALL=C sort | sed 's|^\./||' | xargs sha256sum > SHA256SUMS.txt)
+          (cd release-work/stage/USB && sha256sum -c SHA256SUMS.txt)
+          (cd release-work/stage && zip -r "../../release-assets/PCCheck-v${VER}-USB-${SUFFIX}.zip" USB/)
+          cp release-work/stage/USB/SHA256SUMS.txt "release-assets/SHA256SUMS.txt"
+          (cd release-assets && sha256sum "PCCheck-v${VER}-USB-${SUFFIX}.zip" > "PCCheck-v${VER}-USB-${SUFFIX}.zip.sha256")
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${{ steps.pack.outputs.signed }}" = "true" ]; then
+            NOTES="PCCheck ${TAG} 正式发布（Windows 可执行文件已通过 SignPath Foundation 自动签名并完成 signtool 校验）。\n\nFree code signing provided by SignPath.io, certificate by SignPath Foundation.\n\n请下载后核对 \`SHA256SUMS.txt\` 与数字签名。详见仓库 \`CODE_SIGNING_POLICY.md\`。"
+          else
+            NOTES="PCCheck ${TAG} 开源发布（当前 SignPath Foundation 免费代码签名正在申请/待启用中，本版本 Windows 可执行文件为未签名版本）。\n\n请务必使用随附的 \`SHA256SUMS.txt\` 校验文件完整性。详见仓库 \`CODE_SIGNING_POLICY.md\`。"
+          fi
+          gh release create "$TAG" release-assets/* \
+            --title "PCCheck ${TAG}" \
+            --notes "$(printf '%b' "$NOTES")"

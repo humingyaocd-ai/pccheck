@@ -1,0 +1,399 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PCCheck · 离线报告对比</title>
+<style>
+body{margin:3vw auto;padding:0 3vw;max-width:1280px;background:#f3f6fa;color:#13314a;font:15px/1.6 system-ui}
+small{color:#007263;font-weight:700}h1{margin:6px 0}
+section,article{background:white;border:1px solid #d8e3ec;padding:18px;border-radius:10px;margin:16px 0}
+section{display:flex;align-items:end;flex-wrap:wrap;gap:16px}
+label{font-weight:bold}
+input,select,button{display:block;font:inherit;padding:7px;border:1px solid #c3d4e0;border-radius:5px}
+input[type=checkbox]{display:inline-block;margin-right:6px;vertical-align:middle}
+input{max-width:245px}
+button{background:#135777;color:white;cursor:pointer;padding:8px 14px}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.secondary{background:#2d6a4f}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th,td{padding:9px;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap;border-bottom:1px solid #e6eef5}
+th{background:#194568;color:white}
+tr:nth-child(even){background:#edf5fa}
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-weight:700;font-size:13px}
+.tag-add{background:#e3f5ec;color:#0f5132}
+.tag-del{background:#fde8e8;color:#9b1c1c}
+.tag-chg{background:#fef3c7;color:#92400e}
+.tag-warn{background:#e5e7eb;color:#374151}
+#message{font-weight:bold;color:#8a4400}#identity{font-size:14px;color:#135777;margin:6px 0}
+footer{color:#586e81;font-size:13px}
+</style>
+<small>PCCheck　/　2.5.2　·　纯离线字段级对比</small>
+<h1>历史报告对比</h1>
+仅选择本工具直接生成的同机、同类型 XLSX（支持未压缩与 DEFLATE 压缩报告，每份最多 32 MiB）。请勿用办公软件另存后再导入。
+<section>
+<label>① 较早报告<input type=file id=older accept=".xlsx"></label>
+<label>② 较新报告<input type=file id=newer accept=".xlsx"></label>
+<label style="align-self:center;font-weight:normal"><input type=checkbox id=ignoreTime checked>自动忽略非关键时间字段</label>
+<button id=start>开始对比</button>
+<button id=exportBtn class=secondary disabled>导出差异 Excel</button>
+<button id=reset>清空</button>
+</section>
+<p id=message>支持按关键字段识别软件版本升级/降级、服务状态、驱动版本、IP/DNS、补丁及安全配置变化。减少不代表卸载。</p>
+<p id=identity></p>
+<article hidden id=view>
+<section>
+<label>工作表<select id=sheet></select></label>
+<label>变化类型<select id=kind><option value="">全部</option><option>版本升级</option><option>版本降级</option><option>版本变更</option><option>状态变化</option><option>驱动版本变化</option><option>IP/DNS变化</option><option>字段变更</option><option>新增补丁</option><option>减少补丁</option><option>新增</option><option>减少</option><option>未比较</option></select></label>
+<label>过滤关键字<input id=query></label>
+<button id=prev>上一页</button><button id=next>下一页</button>
+</section>
+<p id=counts></p>
+<table><thead><tr><th style="width:12%">工作表</th><th style="width:12%">变化类型</th><th style="width:18%">对象标识</th><th style="width:29%">变化前</th><th style="width:29%">变化后</th></tr></thead><tbody id=rows></tbody></table>
+</article>
+<footer>请先核对原报告的时间、范围及采集完整性。相同主机名会额外核对硬件/架构/MAC特征，但仍需人工确认设备归属。页面完全离线运行，不上传数据。© 胡明尧</footer>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),dec=new TextDecoder("utf-8",{fatal:true}),enc=new TextEncoder();
+function check(x,msg="报告结构不支持或数据损坏"){if(!x)throw Error(msg)}
+const crcTab=Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i>>>1)^((i&1)?0xedb88320:0);return i});
+function crc(a){let v=-1;for(let i=0;i<a.length;i++)v=crcTab[(v^a[i])&255]^(v>>>8);return (~v)>>>0}
+
+/* Pure-JS RFC 1951 Inflate (stored, fixed Huffman, dynamic Huffman) with strict pre-allocated bounds */
+function inflateRaw(src,expectedLen,maxOut=16777216){
+ check(Number.isInteger(expectedLen)&&expectedLen>=0&&expectedLen<=maxOut,"解压目标长度超出安全上限");
+ const out=new Uint8Array(expectedLen);let outPos=0,pos=0,bitBuf=0,bitLen=0;
+ function bits(n){while(bitLen<n){check(pos<src.length,"压缩数据截断");bitBuf|=src[pos++]<<bitLen;bitLen+=8}const v=bitBuf&((1<<n)-1);bitBuf>>>=n;bitLen-=n;return v}
+ function buildTree(lens){
+  const maxBits=Math.max(0,...lens),blCount=new Uint32Array(maxBits+1),nextCode=new Uint32Array(maxBits+1);
+  for(const l of lens)if(l)blCount[l]++;
+  let code=0;for(let b=1;b<=maxBits;b++){code=(code+blCount[b-1])<<1;nextCode[b]=code}
+  const table=new Map();
+  for(let sym=0;sym<lens.length;sym++){const l=lens[sym];if(l){const c=nextCode[l]++;table.set((l<<16)|c,sym)}}
+  return {table,maxBits};
+ }
+ function decodeSym(tree){
+  let code=0;
+  for(let l=1;l<=tree.maxBits;l++){code=(code<<1)|bits(1);const s=tree.table.get((l<<16)|code);if(s!==undefined)return s}
+  throw Error("DEFLATE Huffman 解码失败");
+ }
+ const fixLitLens=Array.from({length:288},(_,i)=>i<=143?8:i<=255?9:i<=279?7:8);
+ const fixDistLens=Array(32).fill(5);
+ const fixLit=buildTree(fixLitLens),fixDist=buildTree(fixDistLens);
+ const lBase=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+ const lExt=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+ const dBase=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+ const dExt=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+ const clOrder=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+ let bfinal=0;
+ while(!bfinal){
+  bfinal=bits(1);const btype=bits(2);check(btype!==3,"无效压缩块");
+  if(btype===0){
+   bitBuf=0;bitLen=0;check(pos+4<=src.length,"压缩块长度异常");
+   const len=src[pos]|(src[pos+1]<<8),nlen=src[pos+2]|(src[pos+3]<<8);pos+=4;
+   check((len^nlen)===0xffff&&pos+len<=src.length&&outPos+len<=expectedLen,"非压缩块校验失败");
+   out.set(src.subarray(pos,pos+len),outPos);pos+=len;outPos+=len;
+  }else{
+   let litTree=fixLit,distTree=fixDist;
+   if(btype===2){
+    const hlit=bits(5)+257,hdist=bits(5)+1,hclen=bits(4)+4;
+    const clLens=Array(19).fill(0);for(let i=0;i<hclen;i++)clLens[clOrder[i]]=bits(3);
+    const clTree=buildTree(clLens),all=[];
+    while(all.length<hlit+hdist){
+     const s=decodeSym(clTree);
+     if(s<16)all.push(s);
+     else if(s===16){check(all.length>0,"动态树前值缺失");const r=bits(2)+3,v=all[all.length-1];for(let k=0;k<r;k++)all.push(v)}
+     else if(s===17){const r=bits(3)+3;for(let k=0;k<r;k++)all.push(0)}
+     else{const r=bits(7)+11;for(let k=0;k<r;k++)all.push(0)}
+    }
+    check(all.length===hlit+hdist,"动态树长度超界");
+    litTree=buildTree(all.slice(0,hlit));distTree=buildTree(all.slice(hlit,hlit+hdist));
+   }
+   for(;;){
+    const sym=decodeSym(litTree);
+    if(sym<256){check(outPos<expectedLen,"解压超出安全上限");out[outPos++]=sym}
+    else if(sym===256)break;
+    else{
+     const li=sym-257;check(li>=0&&li<29,"无效长度码");
+     const len=lBase[li]+(lExt[li]?bits(lExt[li]):0);
+     const di=decodeSym(distTree);check(di>=0&&di<30,"无效距离码");
+     const dist=dBase[di]+(dExt[di]?bits(dExt[di]):0);
+     check(dist>0&&dist<=outPos&&outPos+len<=expectedLen,"压缩距离或输出越界");
+     for(let k=0;k<len;k++){out[outPos]=out[outPos-dist];outPos++}
+    }
+   }
+  }
+ }
+ check(outPos===expectedLen,"解压大小不匹配");
+ return out;
+}
+
+async function load(file){
+ check(file&&file.size<=33554432&&file.size>=22,"请选择两份不超过 32 MiB 的报告");
+ let buf=await file.arrayBuffer(),dv=new DataView(buf),a=new Uint8Array(buf),p=0,m=new Map,meta=new Map,totalRaw=0;
+ const MAX_ENTRY_RAW=16777216,MAX_TOTAL_RAW=33554432;
+ const u=i=>dv.getUint32(i,true),h=i=>dv.getUint16(i,true),end=a.length-22;
+ check(u(end)===0x06054b50&&h(end+20)===0);
+ while(p<end&&u(p)===0x04034b50){
+  const flags=h(p+6),method=h(p+8),extra=h(p+28),l=h(p+26);
+  check(!flags&&(method===0||method===8)&&!extra&&l<128&&m.size<96,"仅支持工具生成的标准 XLSX 报告");
+  const compLen=u(p+18),rawLen=u(p+22),wantCrc=u(p+14),k=dec.decode(a.subarray(p+30,p+30+l)),b=p+30+l;
+  check(!m.has(k)&&/^(?:\[Content_Types\]\.xml|_rels\/\.rels|xl\/(?:_rels\/workbook\.xml\.rels|styles\.xml|workbook\.xml|worksheets\/sheet\d+\.xml))$/.test(k));
+  check(b+compLen<=end&&rawLen<=MAX_ENTRY_RAW&&totalRaw+rawLen<=MAX_TOTAL_RAW,"报告解压体积超出安全上限");
+  check(method===0?compLen===rawLen:rawLen<=compLen*250+131072,"疑似异常压缩率（Zip Bomb 防护）");
+  const rawChunk=a.subarray(b,b+compLen);
+  const data=method===0?rawChunk:inflateRaw(rawChunk,rawLen,MAX_ENTRY_RAW);
+  check(crc(data)===wantCrc,"报告数据 CRC 校验失败");
+  meta.set(k,{off:p,method,crc:wantCrc,compLen,rawLen});
+  totalRaw+=rawLen;
+  m.set(k,data);p=b+compLen;
+ }
+ const cdStart=u(end+16),cdSize=u(end+12),cdCount=h(end+10);
+ check(p===cdStart&&m.size===cdCount&&h(end+8)===cdCount&&cdStart+cdSize===end&&u(p)===0x02014b50,"ZIP 中央目录结构异常");
+ let cp=cdStart,seenCd=new Set();
+ for(let i=0;i<cdCount;i++){
+  check(cp+46<=end&&u(cp)===0x02014b50,"ZIP 中央目录项损坏");
+  const cFlags=h(cp+8),cMethod=h(cp+10),cCrc=u(cp+16),cComp=u(cp+20),cRaw=u(cp+24);
+  const cNameLen=h(cp+28),cExtraLen=h(cp+30),cComLen=h(cp+32),cOff=u(cp+42);
+  check(!cFlags&&!cExtraLen&&!cComLen&&cp+46+cNameLen<=end,"ZIP 中央目录字段异常");
+  const ck=dec.decode(a.subarray(cp+46,cp+46+cNameLen));
+  const lm=meta.get(ck);
+  check(lm&&!seenCd.has(ck)&&lm.off===cOff&&lm.method===cMethod&&lm.crc===cCrc&&lm.compLen===cComp&&lm.rawLen===cRaw,"ZIP 中央目录与本地头不一致");
+  seenCd.add(ck);
+  cp+=46+cNameLen;
+ }
+ check(cp===end&&seenCd.size===m.size,"ZIP 存在尾部冗余数据");
+ function xml(k){
+  check(m.has(k));let text=dec.decode(m.get(k));check(!/<!|<\?|<f[ >]|<hyperlink|<webPublishingObject|<oleObject|<control/i.test(text.replace(/^<\?xml [^?]+\?>/,'')));
+  let doc=new DOMParser().parseFromString(text,'application/xml');check(!doc.querySelector('parsererror, f, hyperlink, externalReference, oleObject, control, webPublishingObject'));return doc
+ }
+ let sheets=new Map(),index=0,total=0;
+ for(let s of xml('xl/workbook.xml').querySelectorAll('sheet')){
+  let title=s.getAttribute('name');check(title&&!sheets.has(title)&&s.getAttribute('sheetId')==String(++index));
+  let matrix=[],part=xml('xl/worksheets/sheet'+index+'.xml');
+  for(let row of part.querySelectorAll('sheetData > row')){
+   let cells=[];for(let c of row.children){
+    check(++total<=600000&&cells.length<32&&c.localName==='c'&&['inlineStr','n'].includes(c.getAttribute('t')));
+    cells.push(c.textContent);
+   }matrix.push(cells)
+  }sheets.set(title,matrix)
+ }
+ let overview=[...sheets.values()][0];check(overview&&overview.flat().join('|').includes('胡明尧'),"无法确认报告类型");
+ let field=(...keys)=>overview.find(r=>keys.includes(r[0]))?.[1];
+ let host=field('系统计算机名','真实主机名','主机'),time=field('开始时间','采集开始','本地时间');
+ let arch=field('系统架构','架构')||'';
+ check(host&&time,"未找到主机名或时间");
+ const fp={host,arch,cpu:'',model:'',macs:[]};
+ const hw=sheets.get('硬件信息');
+ if(hw)for(const r of hw.slice(1)){
+  if(r[1]==='CPU'||r[1]==='处理器')fp.cpu=r[2]||'';
+  if(r[1]==='整机型号'||r[1]==='设备型号')fp.model=r[2]||'';
+ }
+ const net=sheets.get('网络配置');
+ if(net){const hRow=net[0]||[];const mi=hRow.indexOf('MAC');if(mi>=0)for(const r of net.slice(1))if(r[mi]&&r[mi]!=='00:00:00:00:00:00'&&r[mi]!=='00-00-00-00-00-00')fp.macs.push(r[mi])}
+ sheets.delete(sheets.keys().next().value);
+ return {host,time,arch,fp,sheets}
+}
+
+function cmpVer(a,b){
+ const pa=String(a||'').split(/[^0-9]+/).filter(Boolean).map(Number);
+ const pb=String(b||'').split(/[^0-9]+/).filter(Boolean).map(Number);
+ if(!pa.length||!pb.length)return 0;
+ for(let i=0;i<Math.max(pa.length,pb.length);i++){const x=pa[i]||0,y=pb[i]||0;if(x!==y)return x<y?-1:1}
+ return 0;
+}
+function fmtRow(headers,row){
+ return row.map((v,i)=>v?(headers[i]||('列'+(i+1)))+'：'+v:'').filter(Boolean).join(' ｜ ');
+}
+function isVolatileCol(name){
+ return /^(快照时间|保存时间|单组刷新时间|采集时间)$/.test(String(name||'').trim());
+}
+function isVolatileRow(sheet,row){
+ if(sheet==='操作系统'&&row[1]==='运行秒数')return true;
+ if(sheet==='安全配置'&&/安装与上次启动时间/.test(row[0]||''))return true;
+ return false;
+}
+function sheetSpec(name,headers){
+ const idx=k=>headers.indexOf(k);
+ if(name==='已安装软件'){
+  const ni=idx('软件名称')>=0?idx('软件名称'):idx('名称');
+  const vi=idx('登记版本')>=0?idx('登记版本'):idx('版本');
+  const si=idx('安装范围')>=0?idx('安装范围'):idx('来源');
+  const sti=idx('核查状态');
+  if(ni>=0)return {key:r=>r[ni]+'@@'+(si>=0?r[si]:''),label:r=>r[ni]+(si>=0&&r[si]?' ('+r[si]+')':''),
+   classify:(a,b)=>{
+    if(vi>=0&&a[vi]!==b[vi]){const c=cmpVer(a[vi],b[vi]);return c<0?'版本升级':c>0?'版本降级':'版本变更'}
+    if(sti>=0&&a[sti]!==b[sti])return '状态变化';
+    return '字段变更';
+   }};
+ }
+ if(name==='系统服务'||name==='服务与定时器'){
+  return {key:r=>r[0],label:r=>r[0],classify:(a,b)=>(a[2]!==b[2]||a[1]!==b[1])?'状态变化':'字段变更'};
+ }
+ if(name==='设备驱动'){
+  return {key:r=>r[0]+'@@'+(r[4]||''),label:r=>r[0]+(r[4]?' ('+r[4]+')':''),classify:(a,b)=>a[2]!==b[2]?'驱动版本变化':'字段变更'};
+ }
+ if(name==='网络配置'){
+  const ipi=idx('IPv4'),dnsi=idx('DNS'),st=idx('状态'),ipAll=idx('IP及前缀');
+  return {key:r=>r[0],label:r=>r[0],classify:(a,b)=>{
+   if((ipi>=0&&a[ipi]!==b[ipi])||(dnsi>=0&&a[dnsi]!==b[dnsi])||(ipAll>=0&&a[ipAll]!==b[ipAll]))return 'IP/DNS变化';
+   if(st>=0&&a[st]!==b[st])return '状态变化';
+   return '字段变更';
+  }};
+ }
+ if(name==='系统补丁'){
+  return {key:r=>r[0]+'@@'+(r[1]||''),label:r=>r[1]||r[0],addKind:'新增补丁',delKind:'减少补丁',classify:()=>'字段变更'};
+ }
+ if(name==='安全配置'||name==='操作系统'||name==='硬件信息'||name==='系统组件'||name==='服务器及容器'){
+  return {key:r=>r[0]+'@@'+(r[1]||''),label:r=>r[0]+(r[1]?' / '+r[1]:''),classify:()=>'状态变化'};
+ }
+ if(name==='端口状态'){
+  return {key:r=>r[0]+'/'+r[1]+'/'+(r[3]||''),label:r=>r[1]+' '+r[0]+' ('+(r[3]||'')+')',classify:()=>'状态变化'};
+ }
+ return null;
+}
+
+let changes=[],page=0,lastMeta=null;
+function tagClass(k){
+ if(k==='新增'||k==='新增补丁')return 'tag-add';
+ if(k==='减少'||k==='减少补丁')return 'tag-del';
+ if(k==='未比较')return 'tag-warn';
+ return 'tag-chg';
+}
+function draw(){
+ let q=$('query').value.toLowerCase(),all=changes.filter(r=>(!$('sheet').value||r[0]===$('sheet').value)&&(!$('kind').value||r[1]===$('kind').value)&&r.join(' ').toLowerCase().includes(q));
+ page=Math.max(0,Math.min(page,Math.max(0,Math.ceil(all.length/100)-1)));
+ $('counts').textContent='总差异 '+changes.length+' 条 · 当前筛选 '+all.length+' 条 · 第 '+(page+1)+' 页';
+ $('rows').replaceChildren();
+ for(let row of all.slice(page*100,page*100+100)){
+  let tr=$('rows').insertRow();
+  row.forEach((v,idx)=>{
+   let td=tr.insertCell();
+   if(idx===1&&typeof document.createElement==='function'){let sp=document.createElement('span');sp.className='tag '+tagClass(v);sp.textContent=v;td.appendChild(sp)}
+   else td.textContent=v;
+  });
+ }
+ $('prev').disabled=!page;$('next').disabled=(page+1)*100>=all.length;
+}
+function clear(){
+ changes=[];page=0;lastMeta=null;$('view').hidden=true;$('rows').replaceChildren();
+ $('sheet').replaceChildren(new Option('全部',''));$('kind').value=$('query').value='';
+ $('identity').textContent='';$('exportBtn').disabled=true;
+ $('message').textContent='请选择两份报告并核对时间顺序。';
+}
+$('older').onchange=$('newer').onchange=clear;
+$('start').onclick=async()=>{
+ clear();let controls=['start','older','newer','reset'];controls.forEach(i=>$(i).disabled=true);
+ const ignoreT=$('ignoreTime')?$('ignoreTime').checked:true;
+ try{
+  let a=await load($('older').files[0]),b=await load($('newer').files[0]);
+  check(a.host===b.host,'主机名不同，已停止对比。');
+  check([...a.sheets.keys()].some(k=>k!=='采集完整性'&&b.sheets.has(k)),'没有共同数据表');
+  let idNotes=[];
+  if(a.fp.arch&&b.fp.arch&&a.fp.arch!==b.fp.arch)idNotes.push('架构不一致('+a.fp.arch+'→'+b.fp.arch+')');
+  if(a.fp.cpu&&b.fp.cpu&&a.fp.cpu!==b.fp.cpu)idNotes.push('CPU不同');
+  if(a.fp.model&&b.fp.model&&a.fp.model!==b.fp.model)idNotes.push('整机型号不同');
+  if(a.fp.macs.length&&b.fp.macs.length&&!a.fp.macs.some(m=>b.fp.macs.includes(m)))idNotes.push('网卡MAC无交集');
+  $('identity').textContent=idNotes.length?('⚠ 设备身份核对告警：同主机名但 '+idNotes.join('、')+'，请核实是否为同一设备！'):('✓ 同机身份核对通过（主机名：'+a.host+(a.fp.arch?'，架构：'+a.fp.arch:'')+(a.fp.model?'，型号：'+a.fp.model:'')+'）');
+  for(let k of new Set([...a.sheets.keys(),...b.sheets.keys()])){
+   if(k==='采集完整性')continue;
+   let x=a.sheets.get(k),y=b.sheets.get(k);
+   $('sheet').add(new Option(k,k));
+   if(!x||!y||!x.length||JSON.stringify(x[0])!==JSON.stringify(y[0])){changes.push([k,'未比较',k,'工作表缺失或列结构不一致','']);continue}
+   const hdr=x[0];
+   const keepCols=hdr.map((h,i)=>!(ignoreT&&isVolatileCol(h)));
+   const normRow=r=>r.map((v,i)=>keepCols[i]?(v||''):'');
+   const spec=sheetSpec(k,hdr);
+   if(spec){
+    const mapA=new Map(),mapB=new Map();
+    const put=(mp,rows)=>{for(const r of rows){if(ignoreT&&isVolatileRow(k,r))continue;const key=spec.key(r);if(!mp.has(key))mp.set(key,[]);mp.get(key).push(r)}};
+    put(mapA,x.slice(1));put(mapB,y.slice(1));
+    for(const key of new Set([...mapA.keys(),...mapB.keys()])){
+     const la=mapA.get(key)||[],lb=mapB.get(key)||[];
+     if(la.length===1&&lb.length===1){
+      const ra=normRow(la[0]),rb=normRow(lb[0]);
+      if(JSON.stringify(ra)!==JSON.stringify(rb)){
+       const diffsA=[],diffsB=[];
+       for(let ci=0;ci<hdr.length;ci++){
+        if(!keepCols[ci])continue;
+        if((la[0][ci]||'')!==(lb[0][ci]||'')){diffsA.push((hdr[ci]||ci+1)+'：'+(la[0][ci]||'—'));diffsB.push((hdr[ci]||ci+1)+'：'+(lb[0][ci]||'—'))}
+       }
+       changes.push([k,spec.classify(la[0],lb[0]),spec.label(lb[0]),diffsA.join(' ｜ '),diffsB.join(' ｜ ')]);
+      }
+     }else{
+      const counts=new Map();
+      for(const [set,sign] of [[la,-1],[lb,1]])for(const r of set){const id=JSON.stringify(normRow(r));counts.set(id,(counts.get(id)||0)+sign)}
+      for(const [id,n] of counts)if(n){
+       const r=JSON.parse(id);
+       const kind=n>0?(spec.addKind||'新增'):(spec.delKind||'减少');
+       const txt=(Math.abs(n)>1?'×'+Math.abs(n)+' ':'')+fmtRow(hdr,r);
+       changes.push([k,kind,spec.label(r),n<0?txt:'—',n>0?txt:'—']);
+      }
+     }
+    }
+   }else{
+    let counts=new Map();
+    for(let [set,sign] of [[x,-1],[y,1]])for(let r of set.slice(1)){if(ignoreT&&isVolatileRow(k,r))continue;let id=JSON.stringify(normRow(r));counts.set(id,(counts.get(id)||0)+sign)}
+    for(let [id,n] of counts)if(n){let r=JSON.parse(id),txt=(Math.abs(n)>1?'×'+Math.abs(n)+' ':'')+fmtRow(hdr,r);changes.push([k,n>0?'新增':'减少',r[0]||'',n<0?txt:'—',n>0?txt:'—'])}
+   }
+  }
+  lastMeta={host:a.host,t1:a.time,t2:b.time,identity:$('identity').textContent};
+  const nUp=changes.filter(r=>r[1]==='版本升级').length,nChg=changes.filter(r=>!['新增','减少','新增补丁','减少补丁','未比较'].includes(r[1])).length;
+  const nAdd=changes.filter(r=>r[1]==='新增'||r[1]==='新增补丁').length,nDel=changes.filter(r=>r[1]==='减少'||r[1]==='减少补丁').length;
+  $('message').textContent=a.host+'　'+a.time+' → '+b.time+'　字段/版本变更 '+nChg+' 项（含升级 '+nUp+' 项），新增 '+nAdd+' 项，减少 '+nDel+' 项。';
+  $('view').hidden=false;$('exportBtn').disabled=false;draw();
+ }catch(e){clear();$('message').textContent=e.message}
+ finally{controls.forEach(i=>$(i).disabled=false)}
+};
+
+/* Pure-JS Offline Diff Excel (.xlsx) Export (zero formulas, literal inlineStr, standard ZIP) */
+function xmlEsc(s){
+ let v=String(s??'');
+ if(v.length>32767)v=v.slice(0,32756)+'…（单元格长度已截断）';
+ return v.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069\ufffe\uffff]/g,' ')
+  .replace(/_([xX][0-9a-fA-F]{4}_)/g,'_x005F_$1')
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function buildDiffXlsx(meta,rows){
+ const parts=[];
+ function addPart(name,str){const data=enc.encode(str);parts.push({name:enc.encode(name),data,crc:crc(data)})}
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships';
+ const makeSheet=(headers,dataRows)=>{
+  let s='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>';
+  const all=[headers,...dataRows];
+  all.forEach((r,ri)=>{
+   s+='<row r="'+(ri+1)+'">';
+   r.forEach((v,ci)=>{s+='<c r="'+String.fromCharCode(65+ci)+(ri+1)+'" t="inlineStr"><is><t xml:space="preserve">'+xmlEsc(v)+'</t></is></c>'});
+   s+='</row>';
+  });
+  return s+'</sheetData></worksheet>';
+ };
+ addPart('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+ addPart('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+ addPart('xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="差异概览" sheetId="1" r:id="rId1"/><sheet name="差异明细" sheetId="2" r:id="rId2"/></sheets></workbook>');
+ addPart('xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/worksheet" Target="worksheets/sheet2.xml"/></Relationships>');
+ addPart('xl/worksheets/sheet1.xml',makeSheet(['项目','内容'],[['主机名',meta.host],['较早报告时间',meta.t1],['较新报告时间',meta.t2],['设备身份核对',meta.identity],['差异总条数',String(rows.length)],['版权信息','胡明尧']]));
+ addPart('xl/worksheets/sheet2.xml',makeSheet(['工作表','变化类型','对象标识','变化前','变化后'],rows));
+ const chunks=[],cds=[];let off=0;
+ const u16=v=>[v&255,(v>>8)&255],u32=v=>[v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255];
+ for(const p of parts){
+  const lh=new Uint8Array([0x50,0x4b,3,4,20,0,0,0,0,0,0,0,33,0,...u32(p.crc),...u32(p.data.length),...u32(p.data.length),...u16(p.name.length),0,0]);
+  chunks.push(lh,p.name,p.data);
+  const cd=new Uint8Array([0x50,0x4b,1,2,20,0,20,0,0,0,0,0,0,0,33,0,...u32(p.crc),...u32(p.data.length),...u32(p.data.length),...u16(p.name.length),0,0,0,0,0,0,0,0,0,0,0,0,...u32(off)]);
+  cds.push(cd,p.name);off+=lh.length+p.name.length+p.data.length;
+ }
+ const cdSize=cds.reduce((s,b)=>s+b.length,0);
+ const eocd=new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(parts.length),...u16(parts.length),...u32(cdSize),...u32(off),0,0]);
+ const all=[...chunks,...cds,eocd],total=all.reduce((s,b)=>s+b.length,0),out=new Uint8Array(total);
+ let at=0;for(const b of all){out.set(b,at);at+=b.length}
+ return out;
+}
+$('exportBtn').onclick=()=>{
+ if(!lastMeta)return;
+ const bytes=buildDiffXlsx(lastMeta,changes);
+ const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='PCCheck_差异对比_'+lastMeta.host.replace(/[^a-zA-Z0-9_-]/g,'_')+'.xlsx';
+ a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('query').oninput=$('sheet').onchange=$('kind').onchange=()=>{page=0;draw()};
+$('prev').onclick=()=>{page--;draw()};$('next').onclick=()=>{page++;draw()};
+$('reset').onclick=()=>{clear();$('older').value=$('newer').value=''};
+</script></html>

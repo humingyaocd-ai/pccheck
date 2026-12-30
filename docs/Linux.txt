@@ -1,0 +1,12 @@
+20 sheets, literal cells, ZIP integrity OK 1
+20 sheets, literal cells, ZIP integrity OK 1
+20 sheets, literal cells, ZIP integrity OK 1
+Reports symlink refused, previous reports intact
+3 端口状态
+4 专项排查
+20 硬件信息
+3 文件校验
+4 专项排查
+3 环境自检
+4 搜索范围
+3 端口状态

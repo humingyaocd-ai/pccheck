@@ -1,0 +1,7 @@
+Desktop PE: offline cross-drive file search, cancellation and partial results, file location, complete audit hits, scoped collection, port owners and Excel passed.
+Windows x86 PE passed relocated 32-bit execution, GUI message flow, single-view registry, IPv4 data, TCP state, and XLSX export.
+Server Core PE passed: console flags, local export, Unicode arguments, offline roles, role failure, command errors, interactive loop and simulated digest.
+电脑基础信息核查软件-Core-v2.5.2-x64.exe 0b76d27a5c84914ba9be4ef5bb87a119a2e71885694d2d4a847381608e1573af ASLR/NX, imports and stack checks OK 93
+电脑基础信息核查软件-v2.5.2-x64.exe cafee2b8b25c1c2429ce8154ad5e8149ba7bb645b40d7263a0c83642720dedab ASLR/NX, imports and stack checks OK 120
+电脑基础信息核查软件-v2.5.2-x86.exe 8c6a625073e62a382c1c914ffd81817a3cbe5d659b45df9d06fe0ca0b68ef704 ASLR/NX, imports and stack checks OK 120
+Sensitive call site checks passed.
