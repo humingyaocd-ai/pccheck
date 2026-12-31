@@ -92,7 +92,10 @@ H ABI CreateWindowExW(U e,S k,S n,U s,I x,I y,I w,I h,H p,H id,H i,void *v) {
     (void)e;(void)k;(void)n;(void)s;(void)x;(void)y;(void)w;(void)h;(void)i;(void)v;
     if(eq(n,S_("本软件采集结果基于计算机当前状态，仅供参考，请结合实际情况进行人工核查。"))) saw_warning=1;
     if(!p) {
-        assert(eq(n,S_("电脑基础信息核查软件 V2.5.2")));
+#ifndef TEST_APP_TITLE
+#define TEST_APP_TITLE L"电脑基础信息核查软件 V2.5.3"
+#endif
+        assert(eq(n,(S)TEST_APP_TITLE));
         assert(wndproc((H)0x1000,WM_CREATE,0,0)==0); return (H)0x1000;
     }
     return id ? (H)((UP)id+0x100u) : (H)0x2000;
@@ -780,7 +783,7 @@ static I ABI drop_current(S path) {assert(!*path);return 1;}
 B ABI SystemFunction036(void *p,U len) {memset(p,0x61,len);return 1;}
 H ABI CreatePopupMenu(void) {return (H)600;}
 I ABI AppendMenuW(H menu,U flags,UP id,S text) {return menu && text && id && flags<=8;}
-I ABI TrackPopupMenu(H menu,U flags,I x,I y,I z,H owner,const RECT *r) {return test_mode==8 ? (dpiStep==1?8:11) : test_mode==33 ? 6 : test_mode==28 ? (dpiStep==1 ? 1:dpiStep==4?10:3) : test_mode==19?2:3;}
+I ABI TrackPopupMenu(H menu,U flags,I x,I y,I z,H owner,const RECT *r) {return test_mode==8 ? (dpiStep==1?8:11) : test_mode==33 ? 6 : test_mode==28 ? (dpiStep==1 ? 0:dpiStep==4?10:3) : test_mode==19?2:3;}
 I ABI DestroyMenu(H h) {return 1;}
 I ABI GetWindowRect(H h,RECT *r) {memset(r,0,sizeof(*r));return 1;}
 H ABI GetCurrentThread(void) {return (H)12;}

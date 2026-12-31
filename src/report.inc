@@ -41,6 +41,7 @@ static Section *map_groups(const Dataset *data){
 static S status25(const Section *s){
  if(prefix(s->note,S_("不适用")))return S_("不适用");
  if(prefix(s->note,S_("未采集")))return S_("未采集");
+ if(prefix(s->note,S_("部分搜索")))return s->used?S_("部分搜索"):S_("部分搜索（无命中）");
  if(s->note[0])return s->used?S_("部分采集"):S_("采集失败");
  return s->used?S_("已完成"):S_("无记录");
 }

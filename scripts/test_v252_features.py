@@ -17,6 +17,8 @@ import openpyxl
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "fixtures"
+VER_FULL = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+VER_SHORT = ".".join(VER_FULL.split(".")[:3])
 
 def test_xlsx_compression_and_formatting():
     xlsx = FIXTURES / "mock0.xlsx"
@@ -37,6 +39,7 @@ def test_xlsx_compression_and_formatting():
     wb = openpyxl.load_workbook(xlsx)
     ov = wb["报告概览"]
     assert ov["E2"].value == "首页数据统计卡片"
+    assert ov["E5"].value == "数据工作表数"
     assert ov["E15"].value == "工作表导航"
     sec = wb["安全配置"]
     sec_rows = list(sec.values)
@@ -219,8 +222,8 @@ def test_linux_index_reuse_folder_exclude_baseline():
         print("[PASS] Linux index reuse, folder search (<文件夹>), excluded dirs, DEFLATE XLSX, baseline.txt, security assessment")
 
 def test_c_engine_pe_longpath_20k_folder():
-    """Compile and run a focused C harness directly exercising pe_inspect, extend_local_path, >20k retention, folder/exclude search, and snapshot_collect_matches."""
-    real_pe = ROOT / "rebuilt/电脑基础信息核查软件-v2.5.2-x64.exe"
+    """Compile and run a focused C harness directly exercising pe_inspect, extend_local_path, >20k retention, folder/exclude search, snapshot_collect_matches, and v2.5.3 zero-hit status + work-stealing."""
+    real_pe = ROOT / f"rebuilt/电脑基础信息核查软件-v{VER_SHORT}-x64.exe"
     assert real_pe.exists()
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
@@ -273,7 +276,7 @@ def test_c_engine_pe_longpath_20k_folder():
 #include <string.h>
 #include <assert.h>
 #define CORE_BUILD 1
-#define COLLECTOR_VERSION_WIDE L"2.5.2.0"
+#define COLLECTOR_VERSION_WIDE L"{VER_FULL}"
 #include "{ROOT}/src/model.h"
 
 /* Minimal Win32 shims backed by real POSIX files for pe_inspect and virtual tree for filefind */
@@ -390,14 +393,15 @@ H CreateFileW(S p,U a,U sh,void *sec,U cr,U fl,H t) {{ (void)p;(void)a;(void)sh;
 U GetFileType(H f) {{ (void)f; return 1; }}
 I ReadFile(H f,void *b,U n,U *got,void *ov) {{ (void)ov; *got=(U)fread(b,1,n,(FILE*)f); return 1; }}
 I SetFilePointerEx(H f,int64_t off,int64_t *np,U o) {{ (void)np;(void)o; return fseek((FILE*)f,(long)off,SEEK_SET)==0; }}
-I CloseHandle(H f) {{ return fclose((FILE*)f)==0; }}
+I CloseHandle(H f) {{ if(f==(H)1) return 1; return fclose((FILE*)f)==0; }}
 I CryptAcquireContextW(UP *p,S a,S b,U t,U f) {{ (void)p;(void)a;(void)b;(void)t;(void)f; return 0; }}
 I CryptCreateHash(UP p,U a,UP k,U f,UP *h) {{ (void)p;(void)a;(void)k;(void)f;(void)h; return 0; }}
 I CryptHashData(UP h,const B *d,U n,U f) {{ (void)h;(void)d;(void)n;(void)f; return 0; }}
 I CryptGetHashParam(UP h,U k,B *d,U *l,U f) {{ (void)h;(void)k;(void)d;(void)l;(void)f; return 0; }}
 I CryptDestroyHash(UP h) {{ (void)h; return 0; }}
 I CryptReleaseContext(UP p,U f) {{ (void)p;(void)f; return 0; }}
-H CreateThread(void *a,size_t s,ThreadProc p,void *x,U f,U *id) {{ (void)a;(void)s;(void)f;(void)id; p(x); return (H)1; }}
+static U g_thread_spawns = 0;
+H CreateThread(void *a,size_t s,ThreadProc p,void *x,U f,U *id) {{ (void)a;(void)s;(void)f;(void)id; g_thread_spawns++; p(x); return (H)1; }}
 U WaitForSingleObject(H h,U t) {{ (void)h;(void)t; return 0; }}
 H GetCurrentThread(void) {{ return (H)1; }}
 I SetThreadPriority(H h,I p) {{ (void)h; if(p==0x00010000) g_bg_enter++; if(p==0x00020000) g_bg_exit++; return 1; }}
@@ -406,11 +410,13 @@ I SetThreadPriority(H h,I p) {{ (void)h; if(p==0x00010000) g_bg_enter++; if(p==0
    - 25,000 files in C:\\big (>20,000 retention test!)
    - Deep long path >300 chars in C:\\deep\\... (verifies \\\\?\\ prefix!)
    - Folder match C:\\deep\\target_folder + excluded C:\\deep\\skip_me
+   - Multi-level tree in C:\\tree3 (v2.5.3 2-level work-stealing + zero-hit partial status test!)
 */
 static int g_tree_mode = 0;
 static U g_big_idx = 0;
 static int g_saw_extended_prefix = 0;
 static int g_deep_step = 0;
+static int g_t3_root_step = 0;
 static U g_attr_calls = 0, g_env_calls = 0, g_findex_calls = 0;
 U GetEnvironmentVariableW(S name,W *out,U cap) {{ (void)name; if(out && cap) out[0]=0; g_env_calls++; return 0; }}
 H GetModuleHandleW(S name) {{ (void)name; return (H)1; }}
@@ -448,6 +454,33 @@ H FindFirstFileW(S mask,FIND_DATA *e) {{
         copy(e->name,260,S_("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
         return (H)201;
     }}
+    if(g_tree_mode==3) {{
+        if(prefix(mask,S_("C:\\\\tree3\\\\*"))) {{
+            g_t3_root_step = 0;
+            e->attrs = FILE_ATTRIBUTE_DIRECTORY;
+            copy(e->name,260,S_("dirA"));
+            return (H)300;
+        }}
+        if(prefix(mask,S_("C:\\\\tree3\\\\dirA\\\\*"))) {{
+            e->attrs = FILE_ATTRIBUTE_DIRECTORY;
+            copy(e->name,260,S_("subA"));
+            return (H)301;
+        }}
+        if(prefix(mask,S_("C:\\\\tree3\\\\dirA\\\\subA\\\\*"))) {{
+            e->attrs = FILE_ATTRIBUTE_NORMAL; e->low = 123;
+            copy(e->name,260,S_("deep_hit.bin"));
+            return (H)302;
+        }}
+        if(prefix(mask,S_("C:\\\\tree3\\\\dirB\\\\*"))) {{
+            e->attrs = FILE_ATTRIBUTE_NORMAL; e->low = 45;
+            copy(e->name,260,S_("other.txt"));
+            return (H)303;
+        }}
+        if(prefix(mask,S_("C:\\\\tree3\\\\denied\\\\*"))) {{
+            g_err = ACCESS_DENIED;
+            return BAD_HANDLE;
+        }}
+    }}
     g_err = 18; return BAD_HANDLE;
 }}
 static H CALLBACK spy_find_first_ex(S mask,U infoLevel,void *data,U searchOp,void *filter,U flags) {{
@@ -480,6 +513,12 @@ I FindNextFileW(H h,FIND_DATA *e) {{
         }}
         g_err=18; return 0;
     }}
+    if(h==(H)300) {{
+        g_t3_root_step++;
+        if(g_t3_root_step==1) {{ e->attrs = FILE_ATTRIBUTE_DIRECTORY; copy(e->name,260,S_("dirB")); return 1; }}
+        if(g_t3_root_step==2) {{ e->attrs = FILE_ATTRIBUTE_DIRECTORY; copy(e->name,260,S_("denied")); return 1; }}
+        g_err=18; return 0;
+    }}
     g_err=18; return 0;
 }}
 I FindClose(H h) {{ (void)h; return 1; }}
@@ -499,6 +538,7 @@ I parse_terms(S text,void *terms,U width,U *used) {{
     return *used!=0;
 }}
 #include "{ROOT}/src/lists.c"
+#include "{ROOT}/src/report.inc"
 #include "{ROOT}/src/filefind.c"
 
 int main(void) {{
@@ -506,10 +546,10 @@ int main(void) {{
     g_verify_is_file = 1;
     PeInfo pe;
     assert(pe_inspect(S_("C:\\\\signed.exe"), &pe));
-    assert(pe.hasVersion && CompareStringOrdinal(pe.fileVersion,-1,S_("2.5.2.0"),-1,1)==2);
+    assert(pe.hasVersion && CompareStringOrdinal(pe.fileVersion,-1,S_("{VER_FULL}"),-1,1)==2);
     assert(pe.hasSignature && pe.sigValidFormat);
     assert(CompareStringOrdinal(pe.signer,-1,S_("Test Code Signer"),-1,1)==2);
-    printf("[PASS] pe_inspect: FileVersion=2.5.2.0, Authenticode Signer='Test Code Signer'\\n");
+    printf("[PASS] pe_inspect: FileVersion={VER_FULL}, Authenticode Signer='Test Code Signer'\\n");
 
     /* 1b. Adversarial PE tests: malformed optSize, bogus secOff, BiDi/CRLF signer CN, and diag_log CRLF injection */
     g_real_path = "{bad_opt_path}";
@@ -602,6 +642,31 @@ int main(void) {{
     free_dataset(d3);
     low_impact = 0;
     g_mem_load = 30;
+
+    /* 5. Test v2.5.3: 2-level dynamic work-stealing + zero-hit partial search status (never 采集失败!) */
+    g_tree_mode = 3;
+    g_thread_spawns = 0;
+    memset(&req, 0, sizeof(req));
+    assert(prepare_file_search(&req, S_("no_such_file_xyz.bin")));
+    copy(req.directory, 260, S_("C:\\\\tree3"));
+    req.contains = 1;
+    Dataset *d4 = search_files(&req);
+    assert(d4 && d4->partial && d4->searchScanned == 2 && d4->searchHits == 0 && d4->searchDenied == 1);
+    assert(g_thread_spawns >= 1);
+    assert(prefix(d4->sections[FILES].note, S_("部分搜索：已扫描 ")));
+    assert(CompareStringOrdinal(status25(&d4->sections[FILES]), -1, S_("部分搜索（无命中）"), -1, 1) == 2);
+    free_dataset(d4);
+
+    memset(&req, 0, sizeof(req));
+    assert(prepare_file_search(&req, S_("deep_hit.bin")));
+    copy(req.directory, 260, S_("C:\\\\tree3"));
+    req.contains = 1;
+    Dataset *d5 = search_files(&req);
+    assert(d5 && d5->partial && d5->searchScanned == 2 && d5->searchHits == 1 && d5->searchDenied == 1);
+    assert(d5->sections[FILES].used == 1);
+    assert(CompareStringOrdinal(status25(&d5->sections[FILES]), -1, S_("部分搜索"), -1, 1) == 2);
+    free_dataset(d5);
+    printf("[PASS] v2.5.3 zero-hit partial status (部分搜索（无命中）) + 2-level dynamic work-stealing (spawns=%u)\\n", g_thread_spawns);
     return 0;
 }}
 """)

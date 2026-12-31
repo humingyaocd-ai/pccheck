@@ -2,7 +2,7 @@
 
 /* Private to the executable. Set before entering any protected function. */
 UP __stack_chk_guard;
-I slow_search=1,allow_roles=0,allow_copy=0,low_impact=0,removable_only=0,no_pe_inspect=0;
+I slow_search=0,allow_roles=0,allow_copy=0,low_impact=0,removable_only=0,no_pe_inspect=0;
 __attribute__((noreturn,no_stack_protector)) void __stack_chk_fail(void) {
     ExitProcess(0xc0000409u);
     __builtin_trap();
@@ -18,5 +18,5 @@ __attribute__((no_stack_protector)) void security_start(void) {
         DropCurrent drop=(DropCurrent)GetProcAddress(kernel,"SetDllDirectoryW");
         if(!drop || !drop(S_(""))) ExitProcess(5);
     }
-    slow_search=1; allow_copy=allow_roles=diag_enabled=low_impact=removable_only=no_pe_inspect=0;
+    slow_search=0; allow_copy=allow_roles=diag_enabled=low_impact=removable_only=no_pe_inspect=0;
 }

@@ -1,6 +1,6 @@
 #include "model.h"
 
-enum { PATH_CAP=260, MAX_DEPTH=256, SKIP_FLAGS=FILE_ATTRIBUTE_REPARSE_POINT|
+enum { PATH_CAP=260, MAX_DEPTH=256, MAX_SUBTASKS=512, SKIP_FLAGS=FILE_ATTRIBUTE_REPARSE_POINT|
     FILE_ATTRIBUTE_OFFLINE|FILE_ATTRIBUTE_RECALL_ON_OPEN|FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS };
 typedef H (CALLBACK *FindExProc)(S,U,void*,U,void*,U);
 typedef struct {
@@ -12,17 +12,25 @@ typedef struct {
 typedef struct {
     W root[PATH_CAP];
     Section results;
+    volatile I lock;
     I historical;
     Q scanned, hits, denied, skipped, excluded, tooLong;
     I limited, interrupted;
     U driveType, ioTier;
 } SearchRoot;
 typedef struct {
+    SearchRoot *root;
+    W dir[PATH_CAP];
+    I checkAttrs, splitDepth;
+} SubTask;
+typedef struct {
     const FileSearchRequest *request;
     SearchRoot *roots;
     CloudCache *clouds;
     FindExProc findEx;
-    U count,next,stored,maxSave;
+    SubTask *tasks;
+    volatile I taskLock;
+    U count,next,taskCount,taskNext,pendingSplits,stored,maxSave;
     I reuse;
     U suffix[MAX_TERMS], termLen[MAX_TERMS], excludeLen[MAX_EXCLUDES];
     B hasWild[MAX_TERMS];
@@ -34,6 +42,34 @@ typedef struct {
     FIND_DATA entry;
 } Frame;
 
+static void root_lock(SearchRoot *r) {
+    while(__atomic_test_and_set(&r->lock,__ATOMIC_ACQUIRE)) __asm__ volatile("pause");
+}
+static void root_unlock(SearchRoot *r) {
+    __atomic_clear(&r->lock,__ATOMIC_RELEASE);
+}
+static void batch_lock(SearchBatch *b) {
+    while(__atomic_test_and_set(&b->taskLock,__ATOMIC_ACQUIRE)) __asm__ volatile("pause");
+}
+static void batch_unlock(SearchBatch *b) {
+    __atomic_clear(&b->taskLock,__ATOMIC_RELEASE);
+}
+static I push_subtask(SearchBatch *batch,SearchRoot *root,S dir,size_t len,I checkAttrs,I splitDepth) {
+    if(!batch->tasks || len>=PATH_CAP) return 0;
+    I ok=0;
+    batch_lock(batch);
+    if(batch->taskCount<MAX_SUBTASKS) {
+        SubTask *st=&batch->tasks[batch->taskCount++];
+        st->root=root;
+        st->checkAttrs=checkAttrs;
+        st->splitDepth=splitDepth;
+        memcpy(st->dir,dir,(len+1)*sizeof(W));
+        if(splitDepth>0) batch->pendingSplits++;
+        ok=1;
+    }
+    batch_unlock(batch);
+    return ok;
+}
 void live_lock(LiveSearch *live) {
     while(__atomic_test_and_set(&live->lock,__ATOMIC_ACQUIRE)) __asm__ volatile("pause");
 }
@@ -183,7 +219,7 @@ static void notify_live(const FileSearchRequest *request,I force) {
 }
 static void file_row(SearchBatch *batch,SearchRoot *root,S filename,size_t nameLen,U high,U low,const FILETIME *write,S path,I isDir,W *conditions,size_t cap) {
     const FileSearchRequest *request=batch->request;
-    root->scanned++;
+    Q sc=__atomic_add_fetch(&root->scanned,1,__ATOMIC_RELAXED);
     if(request->live) __atomic_add_fetch(&request->live->scanned,1,__ATOMIC_RELAXED);
     conditions[0]=0;
     for(U i=0;i<request->used;i++) {
@@ -193,22 +229,25 @@ static void file_row(SearchBatch *batch,SearchRoot *root,S filename,size_t nameL
         append(conditions,cap,request->terms[i]);
     }
     if(!conditions[0]) {
-        if(request->live && !(root->scanned&1023u)) notify_live(request,0);
+        if(request->live && !(sc&1023u)) notify_live(request,0);
         return;
     }
-    root->hits++;
+    __atomic_add_fetch(&root->hits,1,__ATOMIC_RELAXED);
     if(request->live) __atomic_add_fetch(&request->live->hits,1,__ATOMIC_RELAXED);
-    if(!reserve_hit(batch)) { root->limited=1; return; }
+    if(!reserve_hit(batch)) { __atomic_store_n(&root->limited,1,__ATOMIC_RELAXED); return; }
     W drive[3]={path[0],':',0},size[28]={0},modified[42];
     if(isDir) copy(size,ENDOF(size),S_("<文件夹>"));
     else number(size,ENDOF(size),((Q)high<<32)|low,0);
     format_file_time(modified,ENDOF(modified),write);
-    U count=root->results.used;
     const S fields[]={filename,drive,path,conditions,size,modified};
+    root_lock(root);
+    U count=root->results.used;
     add(&root->results,fields);
-    if(root->results.used==count) {
+    I added=(root->results.used!=count);
+    root_unlock(root);
+    if(!added) {
         __atomic_sub_fetch(&batch->stored,1,__ATOMIC_RELAXED);
-        root->limited=1;
+        __atomic_store_n(&root->limited,1,__ATOMIC_RELAXED);
         return;
     }
     if(request->live) {
@@ -283,19 +322,19 @@ static I open_frame(Frame *frame,S path,W *queryBuf,size_t queryCap,SearchRoot *
         if(size>=248 && extend_local_path(path,queryBuf,queryCap)) probe=queryBuf;
         U attrs=GetFileAttributesW(probe);
         if(attrs==INVALID_ATTRIBUTES || !(attrs&FILE_ATTRIBUTE_DIRECTORY)) {
-            root->denied++;
+            __atomic_add_fetch(&root->denied,1,__ATOMIC_RELAXED);
             if(live) __atomic_add_fetch(&live->denied,1,__ATOMIC_RELAXED);
             return 0;
         }
         if(attrs&SKIP_FLAGS) {
-            root->skipped++;
+            __atomic_add_fetch(&root->skipped,1,__ATOMIC_RELAXED);
             if(live) __atomic_add_fetch(&live->skipped,1,__ATOMIC_RELAXED);
             return 0;
         }
     }
     I slash=path[size-1]=='\\';
     if(size+(slash?1u:2u)+4u>=queryCap) {
-        root->tooLong++;
+        __atomic_add_fetch(&root->tooLong,1,__ATOMIC_RELAXED);
         if(live) __atomic_add_fetch(&live->tooLong,1,__ATOMIC_RELAXED);
         return 0;
     }
@@ -322,7 +361,7 @@ static I open_frame(Frame *frame,S path,W *queryBuf,size_t queryCap,SearchRoot *
     if(frame->cursor==BAD_HANDLE) {
         U error=GetLastError();
         if(error!=NOT_FOUND && error!=18u) {
-            root->denied++;
+            __atomic_add_fetch(&root->denied,1,__ATOMIC_RELAXED);
             if(live) __atomic_add_fetch(&live->denied,1,__ATOMIC_RELAXED);
         }
         return 0;
@@ -401,53 +440,44 @@ I snapshot_refresh_dir(S dir,const U *stop) {
     release(cleanDir); release(path); release(queryBuf); release(frames);
     return ok;
 }
-static void search_root(SearchBatch *batch,SearchRoot *root) {
+static void scan_subtree(SearchBatch *batch,SearchRoot *root,S startDir,I checkStartAttrs,Slot *slot,I expandDepth) {
     const FileSearchRequest *request=batch->request;
     const U *stop=request->stop;
     LiveSearch *live=request->live;
-    root->results.cols=FILE_COLUMNS;
-    root->results.maxRows=batch->maxSave ? batch->maxSave : MAX_FILE_ROWS;
-    if(cancelled(stop)) { root->interrupted=1; return; }
+    if(cancelled(stop)) { __atomic_store_n(&root->interrupted,1,__ATOMIC_RELAXED); return; }
     W *path=alloc(LONG_PATH_CAP*sizeof(W));
     W *queryBuf=alloc((LONG_PATH_CAP+8)*sizeof(W));
-    if(!path || !queryBuf) {
-        root->limited=1;
-        release(path); release(queryBuf);
-        return;
-    }
-    I directory=0;
-    if(!verify_local_item(root->root,path,LONG_PATH_CAP,&directory) || !directory) {
-        root->denied++;
-        if(live) __atomic_add_fetch(&live->denied,1,__ATOMIC_RELAXED);
-        release(path); release(queryBuf);
-        return;
-    }
-    Slot *slot=&slots[root-batch->roots];
-    Frame *frames=batch->reuse?0:alloc(MAX_DEPTH*sizeof(*frames));
+    Frame *frames=alloc(MAX_DEPTH*sizeof(*frames));
     size_t conditionCap=FILE_INPUT_LIMIT+1;
     W *conditions=alloc(conditionCap*sizeof(W));
-    if(batch->reuse && conditions) {
-        root->historical=1;
-        replay(batch,root,slot,conditions,conditionCap);
-        release(conditions); release(path); release(queryBuf); return;
-    }
-    if(!frames || !conditions) {
-        root->limited=1;
-        release(frames); release(conditions); release(path); release(queryBuf);
+    if(!path || !queryBuf || !frames || !conditions) {
+        __atomic_store_n(&root->limited,1,__ATOMIC_RELAXED);
+        release(conditions); release(frames); release(path); release(queryBuf);
         return;
+    }
+    if(checkStartAttrs) {
+        I directory=0;
+        if(!verify_local_item(startDir,path,LONG_PATH_CAP,&directory) || !directory) {
+            __atomic_add_fetch(&root->denied,1,__ATOMIC_RELAXED);
+            if(live) __atomic_add_fetch(&live->denied,1,__ATOMIC_RELAXED);
+            release(conditions); release(frames); release(path); release(queryBuf);
+            return;
+        }
+    } else {
+        copy(path,LONG_PATH_CAP,startDir);
     }
 
     U steps=0, mode=request->targetMode;
     Q startTick=GetTickCount64();
-    I depth=open_frame(frames,path,queryBuf,LONG_PATH_CAP+8,root,live,1,batch->findEx) ? 0 : -1;
+    I depth=open_frame(frames,path,queryBuf,LONG_PATH_CAP+8,root,live,checkStartAttrs,batch->findEx) ? 0 : -1;
     while(depth>=0 && !cancelled(stop)) {
         ++steps;
-        if(low_impact && !(steps%512)) Sleep(12);
-        else if(slow_search && !(steps%1024)) Sleep(8);
-        else if(!slow_search && root->driveType==DRIVE_FIXED && steps==512) {
+        if(low_impact && !(steps&511u)) Sleep(12);
+        else if(slow_search && !(steps&4095u)) Sleep(1);
+        else if(!slow_search && root->driveType==DRIVE_FIXED && steps==512 && !__atomic_load_n(&root->ioTier,__ATOMIC_RELAXED)) {
             Q elapsed=GetTickCount64()-startTick;
-            root->ioTier=elapsed<=64 ? 3u : elapsed<=256 ? 2u : 1u;
-        } else if(!slow_search && root->ioTier==1u && !(steps%1024)) {
+            __atomic_store_n(&root->ioTier,elapsed<=64 ? 3u : elapsed<=256 ? 2u : 1u,__ATOMIC_RELAXED);
+        } else if(!slow_search && __atomic_load_n(&root->ioTier,__ATOMIC_RELAXED)==1u && !(steps&2047u)) {
             Sleep(1);
         }
         Frame *frame=&frames[depth];
@@ -455,7 +485,7 @@ static void search_root(SearchBatch *batch,SearchRoot *root) {
         if(!frame->first && !FindNextFileW(frame->cursor,&frame->entry)) {
             if(cancelled(stop)) break;
             if(GetLastError()!=18u) {
-                root->denied++;
+                __atomic_add_fetch(&root->denied,1,__ATOMIC_RELAXED);
                 if(live) __atomic_add_fetch(&live->denied,1,__ATOMIC_RELAXED);
             }
             FindClose(frame->cursor);
@@ -467,14 +497,14 @@ static void search_root(SearchBatch *batch,SearchRoot *root) {
         const FIND_DATA *item=&frame->entry;
         if(!item->name[0] || dot(item->name)) continue;
         if(item->attrs&SKIP_FLAGS) {
-            root->skipped++;
+            __atomic_add_fetch(&root->skipped,1,__ATOMIC_RELAXED);
             if(live) __atomic_add_fetch(&live->skipped,1,__ATOMIC_RELAXED);
             continue;
         }
         size_t part=length(item->name);
         I slash=path[frame->length-1]=='\\';
         if(part+frame->length+(slash?0u:1u)>=LONG_PATH_CAP) {
-            root->tooLong++;
+            __atomic_add_fetch(&root->tooLong,1,__ATOMIC_RELAXED);
             if(live) __atomic_add_fetch(&live->tooLong,1,__ATOMIC_RELAXED);
             continue;
         }
@@ -484,27 +514,29 @@ static void search_root(SearchBatch *batch,SearchRoot *root) {
         size_t fullLen=offset+part;
         if(item->attrs&FILE_ATTRIBUTE_DIRECTORY) {
             if(is_cloud_fast(batch,path,fullLen)) {
-                root->skipped++;
+                __atomic_add_fetch(&root->skipped,1,__ATOMIC_RELAXED);
                 if(live) __atomic_add_fetch(&live->skipped,1,__ATOMIC_RELAXED);
             } else if(is_excluded_fast(batch,path,fullLen)) {
-                root->excluded++;
+                __atomic_add_fetch(&root->excluded,1,__ATOMIC_RELAXED);
                 if(live) __atomic_add_fetch(&live->excluded,1,__ATOMIC_RELAXED);
             } else {
-                if(use_snapshot) remember(slot,item,path,(U)fullLen,offset);
+                if(slot && use_snapshot) remember(slot,item,path,(U)fullLen,offset);
                 if(mode==SEARCH_DIRS_ONLY || mode==SEARCH_FILES_AND_DIRS)
                     file_row(batch,root,item->name,part,0,0,&item->write,path,1,conditions,conditionCap);
-                if(depth+1>=MAX_DEPTH) {
-                    root->tooLong++;
+                if(expandDepth>0 && depth==0 && push_subtask(batch,root,path,fullLen,0,expandDepth-1)) {
+                    /* Enqueued for parallel worker stealing. */
+                } else if(depth+1>=MAX_DEPTH) {
+                    __atomic_add_fetch(&root->tooLong,1,__ATOMIC_RELAXED);
                     if(live) __atomic_add_fetch(&live->tooLong,1,__ATOMIC_RELAXED);
                 } else if(open_frame(&frames[depth+1],path,queryBuf,LONG_PATH_CAP+8,root,live,0,batch->findEx)) depth++;
             }
         } else {
-            if(use_snapshot) remember(slot,item,path,(U)fullLen,offset);
+            if(slot && use_snapshot) remember(slot,item,path,(U)fullLen,offset);
             if(mode==SEARCH_FILES_ONLY || mode==SEARCH_FILES_AND_DIRS)
                 file_row(batch,root,item->name,part,item->high,item->low,&item->write,path,0,conditions,conditionCap);
         }
     }
-    if(depth>=0) root->interrupted=1;
+    if(depth>=0) __atomic_store_n(&root->interrupted,1,__ATOMIC_RELAXED);
     while(depth>=0) FindClose(frames[depth--].cursor);
     release(conditions);
     release(frames);
@@ -512,10 +544,56 @@ static void search_root(SearchBatch *batch,SearchRoot *root) {
     release(queryBuf);
 }
 
+static void search_root(SearchBatch *batch,SearchRoot *root) {
+    const FileSearchRequest *request=batch->request;
+    const U *stop=request->stop;
+    root->results.cols=FILE_COLUMNS;
+    root->results.maxRows=batch->maxSave ? batch->maxSave : MAX_FILE_ROWS;
+    if(cancelled(stop)) { root->interrupted=1; return; }
+    Slot *slot=&slots[root-batch->roots];
+    if(batch->reuse) {
+        size_t conditionCap=FILE_INPUT_LIMIT+1;
+        W *conditions=alloc(conditionCap*sizeof(W));
+        if(!conditions) { root->limited=1; return; }
+        root->historical=1;
+        replay(batch,root,slot,conditions,conditionCap);
+        release(conditions);
+        return;
+    }
+    scan_subtree(batch,root,root->root,1,use_snapshot ? slot : 0,0);
+}
+
 static U CALLBACK search_worker(void *context) {
     SearchBatch *batch=context;
     const FileSearchRequest *request=batch->request;
     (void)request;
+    if(!low_impact) SetThreadPriority(GetCurrentThread(),-1);
+    if(batch->tasks && batch->taskCount) {
+        for(;;) {
+            SubTask st;
+            I hasTask=0, waitSplit=0;
+            batch_lock(batch);
+            if(batch->taskNext<batch->taskCount) {
+                st=batch->tasks[batch->taskNext++];
+                hasTask=1;
+            } else if(batch->pendingSplits) {
+                waitSplit=1;
+            }
+            batch_unlock(batch);
+            if(!hasTask) {
+                if(!waitSplit || cancelled(request->stop)) break;
+                Sleep(1);
+                continue;
+            }
+            scan_subtree(batch,st.root,st.dir,st.checkAttrs,0,st.splitDepth);
+            if(st.splitDepth>0) {
+                batch_lock(batch);
+                if(batch->pendingSplits) batch->pendingSplits--;
+                batch_unlock(batch);
+            }
+        }
+        return 0;
+    }
     for(;;) {
         U index=__atomic_fetch_add(&batch->next,1,__ATOMIC_RELAXED);
         if(index>=batch->count) break;
@@ -622,35 +700,98 @@ Dataset *search_files(const FileSearchRequest *request) {
     if(low_impact) {
         bgMode=SetThreadPriority(GetCurrentThread(),0x00010000);
         if(!bgMode) SetThreadPriority(GetCurrentThread(),-1);
-    } else if(slow_search) {
+    } else {
         SetThreadPriority(GetCurrentThread(),-1);
     }
     U workers=1;
-    I allFixed=1;
+    I allFixed=1, anyFixed=0;
     for(U k=0;k<batch.count;k++) {
         W vol[4]={roots[k].root[0],':','\\',0};
         roots[k].driveType=GetDriveTypeW(vol);
-        if(roots[k].driveType!=DRIVE_FIXED) allFixed=0;
+        roots[k].results.cols=FILE_COLUMNS;
+        roots[k].results.maxRows=batch.maxSave ? batch.maxSave : MAX_FILE_ROWS;
+        if(roots[k].driveType==DRIVE_FIXED) anyFixed=1;
+        else allFixed=0;
     }
-    /* Strict CPU/RAM cap: single volume stays 1 thread; multi-volume caps at 2 threads when RAM < 70%. */
-    if(!low_impact && !slow_search && batch.count>1 && (allFixed || batch.reuse)) {
+    /* Gentle CPU/RAM cap: max 2 workers (2-3 CPUs) or 3 workers (>=4 CPUs) when RAM < 70%, Below-Normal priority. */
+    if(!low_impact && !slow_search && (anyFixed || batch.reuse)) {
         SYSINFO system={0}; MEMSTAT mem={.length=sizeof(MEMSTAT)};
         GetNativeSystemInfo(&system);
         if(system.processors>=2 && GlobalMemoryStatusEx(&mem) && mem.load<70) {
-            workers=2;
+            if(use_snapshot || batch.reuse) {
+                if(batch.count>1 && (allFixed || batch.reuse)) workers=2;
+            } else {
+                workers=system.processors>=4 ? 3u : 2u;
+            }
         }
     }
-    H helpers[1]={0};
+    /* For live (non-snapshot) fixed-volume searches with >1 worker, expand top 2 directory levels into a bounded SubTask queue. */
+    if(workers>1 && !use_snapshot && !batch.reuse && anyFixed) {
+        batch.tasks=alloc(MAX_SUBTASKS*sizeof(*batch.tasks));
+        if(batch.tasks) {
+            #if !CORE_BUILD
+            for(U k=0;k<batch.count;k++) {
+                if(request->live) {
+                    W c=roots[k].root[0];
+                    if(c>='a' && c<='z') c=(W)(c-32);
+                    if(c>='A' && c<='Z') __atomic_or_fetch(&request->live->activeDrives,1u<<(c-'A'),__ATOMIC_RELAXED);
+                }
+                if(request->owner && !cancelled(request->stop))
+                    PostMessageW(request->owner,request->progressMessage,roots[k].root[0],1);
+            }
+            #endif
+            for(U k=0;k<batch.count;k++) {
+                if(cancelled(request->stop)) { roots[k].interrupted=1; continue; }
+                if(roots[k].driveType==DRIVE_FIXED) {
+                    scan_subtree(&batch,&roots[k],roots[k].root,1,0,2);
+                } else if(!push_subtask(&batch,&roots[k],roots[k].root,length(roots[k].root),1,0)) {
+                    scan_subtree(&batch,&roots[k],roots[k].root,1,0,0);
+                }
+            }
+            if(batch.taskCount==1 && batch.tasks[0].splitDepth>0 && !cancelled(request->stop)) {
+                SubTask only=batch.tasks[batch.taskNext++];
+                if(batch.pendingSplits) batch.pendingSplits--;
+                scan_subtree(&batch,only.root,only.dir,only.checkAttrs,0,only.splitDepth);
+            }
+            U avail=batch.taskCount>batch.taskNext ? batch.taskCount-batch.taskNext : 0u;
+            if(avail<workers) workers=avail ? avail : 1u;
+        } else {
+            workers=(batch.count>1 && allFixed) ? 2u : 1u;
+        }
+    } else if(workers>batch.count) {
+        workers=batch.count;
+    }
+    H helpers[2]={0};
     U spawned=0;
-    for(U t=1;t<workers;t++) {
-        H h=CreateThread(0,0,search_worker,&batch,0,0);
-        if(h) helpers[spawned++]=h;
+    if(!batch.tasks || batch.taskCount>batch.taskNext) {
+        for(U t=1;t<workers;t++) {
+            H h=CreateThread(0,0,search_worker,&batch,0,0);
+            if(h) helpers[spawned++]=h;
+        }
+        search_worker(&batch);
+        for(U t=0;t<spawned;t++) {
+            WaitForSingleObject(helpers[t],0xffffffffu);
+            CloseHandle(helpers[t]);
+        }
     }
-    search_worker(&batch);
-    for(U t=0;t<spawned;t++) {
-        WaitForSingleObject(helpers[t],0xffffffffu);
-        CloseHandle(helpers[t]);
+    if(batch.tasks) {
+        for(U idx=batch.taskNext;idx<batch.taskCount;idx++)
+            batch.tasks[idx].root->interrupted=1;
     }
+    #if !CORE_BUILD
+    if(batch.tasks) {
+        for(U k=0;k<batch.count;k++) {
+            if(request->live) {
+                W c=roots[k].root[0];
+                if(c>='a' && c<='z') c=(W)(c-32);
+                if(c>='A' && c<='Z') __atomic_and_fetch(&request->live->activeDrives,~(1u<<(c-'A')),__ATOMIC_RELAXED);
+            }
+            if(request->owner)
+                PostMessageW(request->owner,request->progressMessage,roots[k].root[0],0);
+        }
+    }
+    #endif
+    release(batch.tasks);
     if(bgMode) SetThreadPriority(GetCurrentThread(),0x00020000);
     if(request->live) __atomic_store_n(&request->live->finished,1,__ATOMIC_RELEASE);
     Section *scope=&report->sections[SEARCH_SCOPE],*files=&report->sections[FILES];
@@ -697,7 +838,21 @@ Dataset *search_files(const FileSearchRequest *request) {
         }
     }
     if(scope->note[0] || !report->searchTerms) report->partial=1;
-    if(report->partial) note(files,S_("请查看搜索范围表。读取受限、路径过长、取消或达到留档上限时，结果可能不完整"));
+    if(report->partial) {
+        if(report->searchScanned) {
+            W msg[240]={0};
+            copy(msg,ENDOF(msg),S_("部分搜索：已扫描 "));
+            number(msg,ENDOF(msg),report->searchScanned,0);
+            append(msg,ENDOF(msg),S_(" 项，命中 "));
+            number(msg,ENDOF(msg),report->searchHits,0);
+            append(msg,ENDOF(msg),S_(" 条，受限 "));
+            number(msg,ENDOF(msg),report->searchDenied,0);
+            append(msg,ENDOF(msg),S_(" 项。请查看搜索范围表确认受限、路径过长、取消或留档上限明细"));
+            note(files,msg);
+        } else {
+            note(files,S_("请查看搜索范围表。未能成功读取任何目标目录"));
+        }
+    }
     finish_snapshot(report,ticks);
     diag_log(S_("filefind"),report->cancelled?S_("搜索已取消"):report->snapshot?S_("命中快照复用"):S_("实时搜索完成"));
     release(clouds);

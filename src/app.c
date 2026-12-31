@@ -938,7 +938,7 @@ static void settings_menu(void) {
         AppendMenuW(menu,low_impact?8:0,19,S_("低扰动无侵略模式（后台 I/O + 单线程 + 75% 内存退让）")) &&
         AppendMenuW(menu,removable_only?8:0,20,S_("仅允许保存至移动盘（主机硬盘零落盘）")) &&
         AppendMenuW(menu,no_pe_inspect?8:0,21,S_("轻量软件采集（跳过 PE 文件头读取，防杀软扫描风暴）")) &&
-        AppendMenuW(menu,slow_search?8:0,1,S_("低负载文件搜索（关闭后智能多卷并行）")) &&
+        AppendMenuW(menu,slow_search?8:0,1,S_("低负载单线程文件搜索（默认 2–3 线程低优先级并发）")) &&
         AppendMenuW(menu,parallel_software?8:0,8,S_("基础采集多模块并行加速")) &&
         AppendMenuW(menu,allow_roles?8:0,2,S_("允许 PowerShell 查询服务器角色")) &&
         AppendMenuW(menu,allow_copy?8:0,3,S_("允许复制核查证据和路径")) &&
@@ -1548,7 +1548,17 @@ __attribute__((no_stack_protector)) void start(void) {
     wc.background=(H)(UP)(1+COLOR_WINDOW);
     wc.className=S_("NativeOfflineCollectorV1");
     if(!RegisterClassExW(&wc)) ExitProcess(1);
-    H win=CreateWindowExW(0,wc.className,S_("电脑基础信息核查软件 V2.5.2"),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
+    W title[96]={0};
+    copy(title,ENDOF(title),S_("电脑基础信息核查软件 V"));
+    {
+        U dots=0,len=length(title);
+        for(S v=COLLECTOR_VERSION;*v && len+1<ENDOF(title);v++) {
+            if(*v=='.' && ++dots==3) break;
+            title[len++]=*v;
+        }
+        title[len]=0;
+    }
+    H win=CreateWindowExW(0,wc.className,title,WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
         CW_USEDEFAULT,CW_USEDEFAULT,1080,740,0,0,instance,0);
     if(!win) {
         MessageBoxW(0,S_("无法创建采集窗口。"),APP_NAME,MB_ICONERROR);

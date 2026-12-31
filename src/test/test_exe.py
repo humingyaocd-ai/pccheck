@@ -100,7 +100,8 @@ from zipfile import ZipFile
 from openpyxl import load_workbook
 from xml.etree import ElementTree as ET
 
-assert "2.5.2.0".encode("utf-16le") in version
+EXPECTED_VERSION = (Path(__file__).resolve().parents[2] / "VERSION").read_text(encoding="utf-8").strip()
+assert EXPECTED_VERSION.encode("utf-16le") in version
 
 from tempfile import TemporaryDirectory
 fixture=TemporaryDirectory()
@@ -128,7 +129,7 @@ def run(mode):
     workbook=load_workbook(out,data_only=False)
     overview=workbook["报告概览"]
     assert overview["B6"].value=="LAB-01" and overview["B13"].value=="胡明尧"
-    assert overview["B12"].value=="2.5.2.0"
+    assert overview["B12"].value==EXPECTED_VERSION
     assert overview["B14"].value=="本软件采集结果基于计算机当前状态，仅供参考，请结合实际情况进行人工核查。"
     assert overview["B7"].value==("2026-12-10 15:08:19 +08:00" if mode==33 else "2026-12-10 15:08:09 +08:00")
     expected_end="2026-12-10 15:08:24 +08:00" if mode==33 else "2026-12-10 15:08:29 +08:00" if mode in (3,10,17) else "2026-12-10 15:08:14 +08:00" if mode in (4,28,29,30) else "2026-12-10 15:08:19 +08:00"

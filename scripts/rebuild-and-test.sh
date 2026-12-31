@@ -13,7 +13,7 @@ python3 "$src/build.py" "$dest/电脑基础信息核查软件-v${ver_short}-x64.
 python3 "$src/build.py" "$dest/电脑基础信息核查软件-v${ver_short}-x86.exe" desktop-x86
 python3 "$src/build.py" "$dest/电脑基础信息核查软件-Core-v${ver_short}-x64.exe" core-x64
 
-gcc -shared -fPIC -O2 -fshort-wchar -pthread "$src/test/mock.c" -o "$src/test/mock.so"
+gcc -shared -fPIC -O2 -fshort-wchar -pthread "-DTEST_APP_TITLE=L\"电脑基础信息核查软件 V${ver_short}\"" "$src/test/mock.c" -o "$src/test/mock.so"
 python3 "$src/test/test_exe.py" "$dest/电脑基础信息核查软件-v${ver_short}-x64.exe"
 python3 "$src/test/test_x86.py" "$dest/电脑基础信息核查软件-v${ver_short}-x86.exe"
 python3 "$src/test/test_exe.py" "$dest/电脑基础信息核查软件-Core-v${ver_short}-x64.exe" core

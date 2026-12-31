@@ -453,7 +453,7 @@ static void overview(Archive *a,const Dataset *data,S name,const Moment *saved,c
     cell(a,4,4,1,S_("指标")); cell(a,4,5,1,S_("汇总"));
     close_row(a);
     open_row(a,5,0); cell(a,5,0,0,S_("计算机名称")); cell(a,5,1,0,name);
-    cell(a,5,4,6,S_("工作表总数")); cell(a,5,5,6,cardGroups); close_row(a);
+    cell(a,5,4,6,S_("数据工作表数")); cell(a,5,5,6,cardGroups); close_row(a);
     open_row(a,6,0); cell(a,6,0,0,S_("系统计算机名")); cell(a,6,1,0,data->computer);
     cell(a,6,4,6,S_("总记录数")); cell(a,6,5,6,cardTotal); close_row(a);
     W formatted[60];
