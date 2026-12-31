@@ -3,7 +3,10 @@ import math,re,sys,subprocess,hashlib,struct
 from pathlib import Path
 def read(tool,*args):
     return subprocess.check_output([tool,*args],text=True)
-targets=list(Path(sys.argv[1]).glob('*v2.5.2-*.exe'))
+repo_root=Path(__file__).resolve().parents[2]
+ver_full=(repo_root/'VERSION').read_text(encoding='utf-8').strip()
+ver_short='.'.join(ver_full.split('.')[:3])
+targets=list(Path(sys.argv[1]).glob(f'*v{ver_short}-*.exe'))
 assert len(targets)==3
 allowed=set('KERNEL32 ADVAPI32 IPHLPAPI USER32 OLE32 OLEAUT32 NTDLL GDI32 SHELL32 COMCTL32'.split())
 allowed_sections={'.text','.rdata','.data','.bss','.idata','.rsrc','.reloc'}
@@ -37,7 +40,7 @@ for f in sorted(targets):
     while ck>>16: ck=(ck&0xffff)+(ck>>16)
     assert ck+len(ck_buf)==stored_ck,f"{f.name} PE checksum invalid"
     assert b'asInvoker' in data and b'requireAdministrator' not in data
-    assert b'version="2.5.2.0"' in data,f"{f.name} manifest version mismatch"
+    assert f'version="{ver_full}"'.encode('ascii') in data,f"{f.name} manifest version mismatch"
     imports=read('objdump','-p',f)
     dlls={x.upper() for x in re.findall(r'DLL Name: (\w+)\.dll',imports,re.I)}
     assert dlls and dlls<=allowed,dlls

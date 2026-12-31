@@ -10,7 +10,8 @@ test = Path(__file__).resolve().parent
 exe = Path(sys.argv[1]).resolve()
 data = exe.read_bytes()
 assert 'processorArchitecture="x86"'.encode() in data
-assert "2.5.2.0".encode("utf-16le") in data
+ver_full = (test.parents[1] / "VERSION").read_text(encoding="utf-8").strip()
+assert ver_full.encode("utf-16le") in data
 with TemporaryDirectory(dir=test) as folder:
     folder = Path(folder)
     decls = (test.parent / "win.h").read_text()

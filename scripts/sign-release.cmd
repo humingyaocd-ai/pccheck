@@ -18,9 +18,10 @@ if "%~1"=="" (
 
 if "%TSA_URL%"=="" set "TSA_URL=http://timestamp.digicert.com"
 set "ROOT=%~dp0.."
+for /f "usebackq tokens=1-3 delims=." %%a in ("%ROOT%\VERSION") do set "VER_SHORT=%%a.%%b.%%c"
 
-set "T1=%ROOT%\USB\Windows\电脑基础信息核查软件-v2.5.2-x64.exe"
-set "T2=%ROOT%\USB\Windows\电脑基础信息核查软件-v2.5.2-x86.exe"
+set "T1=%ROOT%\USB\Windows\电脑基础信息核查软件-v%VER_SHORT%-x64.exe"
+set "T2=%ROOT%\USB\Windows\电脑基础信息核查软件-v%VER_SHORT%-x86.exe"
 set "T3=%ROOT%\USB\ServerCore\PCCheck-Core.exe"
 
 for %%F in ("%T1%" "%T2%" "%T3%") do (

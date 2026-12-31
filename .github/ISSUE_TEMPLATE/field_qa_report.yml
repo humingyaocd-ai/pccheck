@@ -1,0 +1,40 @@
+name: Field QA & Real-Machine Verification / 真机现场验收反馈
+description: Share real-machine test results on Windows 10/11, Server Core, domestic Linux, or AV/EDR environments / 反馈真机测试、性能耗时或终端安全软件实测结果
+labels: ["qa-verification"]
+body:
+  - type: dropdown
+    id: target
+    attributes:
+      label: Tested Edition / 测试版本
+      options:
+        - Windows Desktop x64
+        - Windows Desktop x86
+        - Windows Server Core x64
+        - Linux (x86_64 Native + Perl)
+        - Offline HTML History Diff (历史对比.html)
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS & Security Software / 系统版本与终端安全软件
+      placeholder: e.g. Windows 10 22H2 x64 + Windows Defender / 火绒 / 360 / 天擎
+    validations:
+      required: true
+  - type: textarea
+    id: metrics
+    attributes:
+      label: Performance & Verification Summary / 采集耗时、文件搜索表现与兼容性结果
+      placeholder: |
+        - 基础采集耗时：约 X 秒
+        - 文件搜索规模与耗时：
+        - Excel / 历史对比打开是否正常：
+        - 终端安全软件/SmartScreen 表现：
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Suggestions or Issues Found / 发现的问题或优化建议
+    validations:
+      required: false

@@ -20,7 +20,7 @@ jobs:
       release_version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install toolchain and test dependencies
         run: |
@@ -41,9 +41,10 @@ jobs:
 
       - name: Sync built Windows binaries into USB layout
         run: |
-          cp rebuilt/电脑基础信息核查软件-v2.5.2-x64.exe USB/Windows/电脑基础信息核查软件-v2.5.2-x64.exe
-          cp rebuilt/电脑基础信息核查软件-v2.5.2-x86.exe USB/Windows/电脑基础信息核查软件-v2.5.2-x86.exe
-          cp rebuilt/电脑基础信息核查软件-Core-v2.5.2-x64.exe USB/ServerCore/PCCheck-Core.exe
+          VER_SHORT=$(awk -F. '{print $1"."$2"."$3}' VERSION | tr -d ' \t\r\n')
+          cp "rebuilt/电脑基础信息核查软件-v${VER_SHORT}-x64.exe" "USB/Windows/电脑基础信息核查软件-v${VER_SHORT}-x64.exe"
+          cp "rebuilt/电脑基础信息核查软件-v${VER_SHORT}-x86.exe" "USB/Windows/电脑基础信息核查软件-v${VER_SHORT}-x86.exe"
+          cp "rebuilt/电脑基础信息核查软件-Core-v${VER_SHORT}-x64.exe" "USB/ServerCore/PCCheck-Core.exe"
 
       - name: Run offline HTML diff, feature, benchmark, range & static analyzer suites
         run: |
@@ -59,12 +60,10 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
-          src = Path("src/build.py").read_text(encoding="utf-8")
-          m = re.search(r"VERSION\s*=\s*\((\d+),\s*(\d+),\s*(\d+),\s*(\d+)\)", src)
-          assert m, "VERSION tuple not found in src/build.py"
-          ver = ".".join(m.groups())
-          short_ver = ".".join(m.groups()[:3])
+          ver = Path("VERSION").read_text(encoding="utf-8").strip()
+          parts = ver.split(".")
+          assert len(parts) == 4 and all(p.isdigit() for p in parts), f"Invalid VERSION: {ver!r}"
+          short_ver = ".".join(parts[:3])
           targets = [
               Path(f"USB/Windows/电脑基础信息核查软件-v{short_ver}-x64.exe"),
               Path(f"USB/Windows/电脑基础信息核查软件-v{short_ver}-x86.exe"),
@@ -89,7 +88,7 @@ jobs:
 
       - name: Upload unsigned Windows binaries artifact (for SignPath)
         id: upload-win-unsigned
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-binaries-unsigned
           path: staging-win/
@@ -103,7 +102,7 @@ jobs:
           zip -r "dist-unsigned/PCCheck-v${{ steps.meta.outputs.version }}-USB-unsigned.zip" USB/
 
       - name: Upload unsigned USB bundle artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: usb-bundle-unsigned
           path: dist-unsigned/
@@ -121,7 +120,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Submit signing request to SignPath.io
         id: sign
@@ -159,7 +158,7 @@ jobs:
           }
 
       - name: Upload signed Windows binaries artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-binaries-signed
           path: signed-win/
@@ -178,17 +177,17 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download unsigned USB bundle
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: usb-bundle-unsigned
           path: release-work/unsigned
 
       - name: Download signed Windows binaries (when SignPath enabled)
         if: needs.signpath-sign.result == 'success'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows-binaries-signed
           path: release-work/signed-win

@@ -1,0 +1,38 @@
+name: Bug Report / 缺陷反馈
+description: Report a bug, crash, or unexpected behavior / 提交程序缺陷、异常崩溃或显示问题
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: PCCheck Version / 软件版本
+      placeholder: e.g. v2.5.2.2 (x64 Desktop / x86 Desktop / Server Core / Linux)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating System / 操作系统环境
+      placeholder: e.g. Windows 11 24H2 x64 / Windows Server 2022 Core / 统信 UOS 20
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce / 复现步骤
+      placeholder: 1. ... 2. ... 3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior / 预期与实际结果
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy Check / 隐私确认
+      options:
+        - label: I have removed all sensitive host data (IPs, hostnames, internal software lists) from any logs or screenshots. / 我已对日志和截图中的敏感主机信息完成脱敏。
+          required: true

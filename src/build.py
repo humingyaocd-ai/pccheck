@@ -37,7 +37,9 @@ def version_block(key, value=b"", children=(), text=False):
     return data
 
 
-VERSION = (2, 5, 2, 0)
+_ver_raw = (root.parent / "VERSION").read_text(encoding="utf-8").strip()
+VERSION = tuple(int(p) for p in _ver_raw.split("."))
+assert len(VERSION) == 4, f"Expected 4-part VERSION in {_ver_raw!r}"
 VERSION_TEXT = ".".join(map(str, VERSION))
 
 def version_resource():

@@ -1,0 +1,23 @@
+name: Feature Request / 功能建议
+description: Propose an enhancement within offline, read-only, minimal-privilege boundaries / 在离线只读与最小权限前提下提出功能改进建议
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case / 使用场景与痛点
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution / 期望的实现方式
+    validations:
+      required: true
+  - type: checkboxes
+    id: boundaries
+    attributes:
+      label: Design Alignment / 设计原则确认
+      options:
+        - label: This request does not require internet access, kernel drivers, background services, or mandatory admin elevation. / 该需求不引入联网上报、内核驱动、后台常驻或强制提权。
+          required: true

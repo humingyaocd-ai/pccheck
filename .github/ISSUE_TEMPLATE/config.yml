@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report / 安全漏洞私密披露
+    url: https://github.com/humingyaocd-ai/pccheck/security/advisories/new
+    about: Please report security vulnerabilities privately rather than opening a public issue. / 如发现安全漏洞请通过私密安全通道提交。
+  - name: Code Signing Policy / 代码签名政策
+    url: https://github.com/humingyaocd-ai/pccheck/blob/main/CODE_SIGNING_POLICY.md
+    about: Check current signing status and download verification instructions. / 查看当前签名状态与下载核验说明。

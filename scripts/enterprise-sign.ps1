@@ -12,7 +12,9 @@ $cert=Get-Item -LiteralPath "Cert:\CurrentUser\My\$Thumbprint"
 if (!$cert.HasPrivateKey -or $cert.NotAfter -le (Get-Date) -or $cert.NotBefore -gt (Get-Date)) {throw 'Certificate not usable'}
 if (Test-Path -LiteralPath $OutputDir) {throw 'Use a new output directory'}
 $tool=(Get-Command signtool.exe -CommandType Application).Source
-$files=@(Get-ChildItem -LiteralPath $BuildDir -File -Filter '*-v2.5.2-*.exe')
+$verFull=(Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\VERSION') -Raw).Trim()
+$verShort=($verFull.Split('.')[0..2] -join '.')
+$files=@(Get-ChildItem -LiteralPath $BuildDir -File -Filter "*-v$verShort-*.exe")
 if ($files.Count -ne 3) {throw 'Expected exactly 3 unsigned builds'}
 New-Item -ItemType Directory -Path $OutputDir | Out-Null
 foreach ($f in $files) {
