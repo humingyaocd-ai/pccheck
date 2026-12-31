@@ -1,9 +1,9 @@
 # Code Signing Policy / 代码签名政策
 
 > **Current Status / 当前状态**：  
-> This repository is prepared for and intends to apply to the **SignPath Foundation** free code signing program for open source projects.  
-> **Until the application is approved and a signed release is explicitly announced on GitHub Releases, all Windows binaries published by this repository remain UNSIGNED.** Please verify every download against the `SHA256SUMS.txt` published alongside each release.  
-> 本仓库已就绪并计划申请 **SignPath Foundation** 免费开源代码签名。在审核通过并正式启用签名流水线之前，所有 Windows 发布版本均为未签名构建，请务必使用同版本 `SHA256SUMS.txt` 校验文件完整性。
+> This repository maintains a SignPath-ready automated release pipeline and previously submitted an initial application to the **SignPath Foundation** free open-source program (deferred pending broader public community visibility and adoption; we plan to reapply as community usage grows).  
+> **All Windows binaries currently published by this repository are UNSIGNED reproducible builds produced by GitHub Actions.** Please verify every download against the `SHA256SUMS.txt` published alongside each release.  
+> 本仓库已就绪 SignPath 自动签名流水线，首次开源免费签名申请因仓库刚公开、暂未达到社区可见度门槛而暂缓，后续将在项目积累一定社区使用与维护记录后重新申请。在正式启用签名发布前，所有 Windows 发布版本均为 GitHub Actions 可复现构建的未签名版本，请务必使用同版本 `SHA256SUMS.txt` 校验完整性。
 
 Once SignPath Foundation signing is enabled for releases:
 
